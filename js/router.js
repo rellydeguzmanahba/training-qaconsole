@@ -20,6 +20,7 @@ function parse() {
 const notice = (title, text) => el('div', { class: 'card' }, emptyState({ title, text }));
 
 async function go(ctx) {
+  if(ctx.role==='technician' && /^#\/?dashboard\?attendance=[0-9a-f-]{36}$/i.test(location.hash)){history.replaceState(null,'',location.pathname+location.search+location.hash.replace('dashboard','training'));}
   const my = ++token;
   const view = document.getElementById('view');
   const { path, params } = parse();
@@ -47,7 +48,7 @@ async function go(ctx) {
   try {
     let mod;
     try {
-      mod = await import(['violations','offenses'].includes(route.module) ? `./modules/${route.module}.js?v=20261029o` : `./modules/${route.module}.js?v=20261031exam11`);
+      mod = await import(['violations','offenses'].includes(route.module) ? `./modules/${route.module}.js?v=20261029o` : `./modules/${route.module}.js?v=20261221registration1`);
     } catch (e) {
       console.error(`Module "${route.module}" failed to load`, e);
       if (my === token) view.replaceChildren(notice(route.title, `This module is not available yet (planned for Phase ${route.phase}).`));

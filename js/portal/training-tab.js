@@ -4,6 +4,7 @@ import { friendlyError } from '../utils/errors.js';
 import { fmtDate } from '../utils/dates.js';
 import { getPortal } from './data.js';
 import { syncBanner } from './chrome.js';
+import { renderRegistration } from './training-registration.js?v=20261221registration1';
 
 // Read-only employee training data. All rows come from the server-filtered v_my_training view.
 export async function renderTraining(root, ctx) {
@@ -11,6 +12,7 @@ export async function renderTraining(root, ctx) {
   try { d = await getPortal(ctx); }
   catch (e) { root.append(errorState(friendlyError(e), () => location.reload())); return; }
   root.append(syncBanner(d));
+  await renderRegistration(root,ctx);
   const rows = d.training;
   if (rows === null || rows === undefined) {
     root.append(el('section', { class: 'card' },

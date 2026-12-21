@@ -34,20 +34,24 @@ function logoScene() {
   return stage;
 }
 
-export function renderLogin(root, { onSubmit }) {
+export function renderLogin(root, { onSubmit, onRegister }) {
   const err = el('div', { class: 'alert alert--error', role: 'alert', hidden: true });
   const email = el('input', { id: 'email', class: 'input', type: 'email', autocomplete: 'username', required: true, maxlength: 254, placeholder: 'you@company.com' });
   const pass = el('input', { id: 'password', class: 'input', type: 'password', autocomplete: 'current-password', required: true, maxlength: 128, placeholder: 'Enter your password' });
   const btn = el('button', { class: 'btn btn--primary login-submit', type: 'submit' }, 'Sign in');
+  let registering=false;
+  const info=el('p',{class:'muted small',role:'status',hidden:true});
+  const switchMode=onRegister?el('button',{type:'button',class:'btn login-submit',onclick:()=>{registering=!registering;btn.textContent=registering?'Register employee account':'Sign in';pass.autocomplete=registering?'new-password':'current-password';switchMode.textContent=registering?'Back to sign in':'New employee? Register';err.hidden=true;info.hidden=true;}},'New employee? Register'):null;
   const form = el('form', { novalidate: true, class: 'login-form' },
     err,
     el('div', { class: 'field' }, el('label', { for: 'email' }, 'Email address'), email),
     el('div', { class: 'field' }, el('label', { for: 'password' }, 'Password'), pass),
-    btn);
+    btn,switchMode,info);
   form.addEventListener('submit', (e) => {
     e.preventDefault(); err.hidden = true;
     if (!email.value.trim() || !pass.value) { err.textContent = 'Enter your email and password.'; err.hidden = false; return; }
     guarded(btn, async () => {
+      if(registering){if(pass.value.length<12){err.textContent='Choose a password of at least 12 characters.';err.hidden=false;return;}const result=await onRegister(email.value.trim(),pass.value);pass.value='';if(result.error){err.textContent=result.error;err.hidden=false;}else{info.textContent=result.message;info.hidden=false;switchMode.click();info.hidden=false;}return;}
       const msg = await onSubmit(email.value.trim(), pass.value);
       if (msg) { err.textContent = msg; err.hidden = false; pass.value = ''; pass.focus(); }
     });

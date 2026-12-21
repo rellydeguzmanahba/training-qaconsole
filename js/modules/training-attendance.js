@@ -1,5 +1,6 @@
 import { el } from '../utils/dom.js';
 import { friendlyError } from '../utils/errors.js';
+import { renderRequestQueue } from '../portal/training-registration.js?v=20261221registration1';
 const dateLocal=(v)=>new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(v));
 const iso=(v)=>new Date(v).toISOString();
 let qrLoader;
@@ -66,7 +67,7 @@ export async function renderAttendanceAdmin(root,ctx) {
     if(error)return ctx.toast(friendlyError(error),'error');
     ctx.toast('Employee assigned.','success');await draw();
    }},'Assign');
-   const link=new URL(window.location.href);link.hash='/dashboard?attendance='+s.qr_token;
+   const link=new URL(window.location.href);link.search='';link.hash='/training?attendance='+s.qr_token;
    const qrHost=el('div',{class:'attendance-qr'});
    const qrButton=el('button',{class:'btn btn--sm',type:'button',onclick:async()=>{
     try{await loadQr();qrHost.replaceChildren();new window.QRCode(qrHost,{text:link.href,width:180,height:180});}
@@ -76,6 +77,8 @@ export async function renderAttendanceAdmin(root,ctx) {
     try{await navigator.clipboard.writeText(link.href);ctx.toast('Attendance link copied.','success');}
     catch{ctx.toast('Could not copy link.','error');}
    }},'Copy Link');
+   const requestHost=el('div',{class:'stack'});
+   const requestButton=el('button',{class:'btn btn--sm',type:'button',onclick:()=>renderRequestQueue(requestHost,ctx,s,draw)},'Training Requests');
    const reviewHost=el('div',{class:'stack'});
    const reviews=el('button',{class:'btn btn--sm',type:'button',onclick:async()=>{
      const {data,error}=await ctx.sb.rpc('attendance_review_queue',{p_session_id:s.id});
@@ -147,7 +150,7 @@ export async function renderAttendanceAdmin(root,ctx) {
    body.append(el('section',{class:'card portal-card attendance-session-card'},el('h3',{},s.title),
     el('p',{class:'small muted'},dateLocal(s.starts_at)+' – '+dateLocal(s.ends_at)+' · '+(s.venue||'No venue')),
     el('p',{class:'small'},s.checked_in+' checked in / '+s.participants+' assigned'),
-    actions,editor,el('div',{class:'row'},employee,assign,qrButton,copy,reviews),qrHost,reviewHost));
+    actions,editor,el('div',{class:'row'},employee,assign,qrButton,copy,requestButton,reviews),qrHost,requestHost,reviewHost));
   }
   if(!(sessions.data||[]).some(x=>showArchived?!!x.archived_at:!x.archived_at))body.append(el('div',{class:'card portal-card'},showArchived?'No archived sessions.':'No active sessions. Click + New Training Session to get started.'));
  }
