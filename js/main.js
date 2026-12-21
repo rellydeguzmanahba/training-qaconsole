@@ -4,7 +4,7 @@ import { getSession, signIn, signOut, fetchProfile } from './auth.js';
 import { renderLogin, renderNotice } from './ui/auth-screens.js?v=20261221registration1';
 import { initSidebar } from './ui/sidebar.js';
 import { icon } from './ui/icons.js';
-import { startRouter, stopRouter, navigate } from './router.js?v=20261221registration1';
+import { startRouter, stopRouter, navigate } from './router.js?v=20261221attendance2';
 import { can } from './permissions.js';
 import { toast } from './ui/toast.js';
 import { confirmDialog, showModal } from './ui/dialog.js';
@@ -141,3 +141,4 @@ sb.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_OUT') setTimeout(() => apply(null), 0);
   else if (event === 'SIGNED_IN') setTimeout(() => apply(session), 0);
 });
+

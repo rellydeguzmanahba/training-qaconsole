@@ -9,7 +9,7 @@ import { fmtDate, todayISO } from '../utils/dates.js';
 import { APP } from '../config.js';
 import { monitoringView, buildNotices, ordinal } from '../portal/model.js';
 import { getPortal } from '../portal/data.js';
-import { attendanceCard } from '../portal/attendance.js?v=20261221registration1';
+import { attendanceCard } from '../portal/attendance.js?v=20261221attendance2';
 import { syncBanner, deviceCard } from '../portal/chrome.js';
 
 // Technician portal. Every read goes through the whitelisted v_my_* views / my_*() functions (migration 010b):
@@ -27,7 +27,7 @@ export async function render(root, ctx) {
   ensureCss('css/portal.css');
   const tab = ctx.route.path;
   if (tab !== 'dashboard') {
-    const { renderTab } = await import('../portal/tabs.js?v=20261221registration1');
+    const { renderTab } = await import('../portal/tabs.js?v=20261221attendance2');
     await renderTab(tab, root, ctx);
     return;
   }
@@ -130,3 +130,4 @@ async function renderDashboard(root, ctx, current) {
           el('a', { href: '#/training', class: 'portal-training-link' }, 'View my training →'))),
         panel('Monitoring status', monitoring), notify, panel('Latest QA updates', updates), panel('Active penalties', penalties), panel('Retraining notices', retraining), deviceCard(ctx))));
 }
+

@@ -4,7 +4,7 @@ import { friendlyError } from '../utils/errors.js';
 import { fmtDate } from '../utils/dates.js';
 import { getPortal } from './data.js';
 import { syncBanner } from './chrome.js';
-import { renderRegistration } from './training-registration.js?v=20261221registration1';
+import { renderRegistration } from './training-registration.js?v=20261221attendance2';
 
 // Read-only employee training data. All rows come from the server-filtered v_my_training view.
 export async function renderTraining(root, ctx) {
@@ -44,3 +44,4 @@ export async function renderTraining(root, ctx) {
           r.completed_on ? el('p', {}, 'Completed: ' + fmtDate(r.completed_on)) : null))
       : el('section', { class: 'card' }, el('p', { class: 'muted' }, 'No training types have been configured.'))));
 }
+
