@@ -53,3 +53,19 @@
  #app .attendance-photo-panel{padding:10px}
  #app .attendance-photo-controls{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Standalone Attendance Validation workspace. */
+#app .attendance-validation-controls{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;align-items:end;gap:12px}
+#app .attendance-validation-controls label{display:grid;gap:6px;min-width:0;font-size:.84rem;font-weight:650}
+#app .attendance-validation-controls .input{width:100%;min-width:0}
+#app .attendance-validation-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#app .attendance-review-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#app .attendance-review-times p{display:grid;gap:3px;margin:0}
+#app .attendance-review-card .stack[hidden]{display:none}
+@media(max-width:760px){
+ #app .attendance-validation-controls{grid-template-columns:minmax(0,1fr);gap:10px}
+ #app .attendance-validation-controls .input,#app .attendance-validation-controls .btn{min-height:46px;font-size:16px}
+ #app .attendance-validation-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #app .attendance-validation-stats .attendance-stat{grid-column:auto}
+ #app .attendance-review-card .btn{min-height:46px}
+}

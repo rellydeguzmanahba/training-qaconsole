@@ -1,6 +1,6 @@
-import { ROUTES, EMPLOYEE_ROUTES, DEFAULT_ROUTE } from './routes.js';
+import { ROUTES, EMPLOYEE_ROUTES, DEFAULT_ROUTE } from './routes.js?v=20261221validation3';
 import { el } from './utils/dom.js';
-import { setActive } from './ui/sidebar.js';
+import { setActive } from './ui/sidebar.js?v=20261221validation3';
 import { emptyState, errorState, loadingState } from './ui/states.js';
 
 let token = 0;       // guards against stale async renders when the user navigates quickly
@@ -48,7 +48,7 @@ async function go(ctx) {
   try {
     let mod;
     try {
-      mod = await import(['violations','offenses'].includes(route.module) ? `./modules/${route.module}.js?v=20261029o` : `./modules/${route.module}.js?v=20261221attendance2`);
+      mod = await import(['violations','offenses'].includes(route.module) ? `./modules/${route.module}.js?v=20261029o` : `./modules/${route.module}.js?v=20261221validation3`);
     } catch (e) {
       console.error(`Module "${route.module}" failed to load`, e);
       if (my === token) view.replaceChildren(notice(route.title, `This module is not available yet (planned for Phase ${route.phase}).`));

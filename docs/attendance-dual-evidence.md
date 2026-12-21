@@ -10,3 +10,6 @@ Apply `supabase/migrations/021_attendance_dual_evidence.sql` to the existing Tra
 - Counts distinguish checked-in and verified. Refresh employee page after approval.
 - Verify an actual phone camera and gallery on iOS/Android; the browser capture hint is not proof that an image is live. TDO must inspect both photos.
 - Verify old records remain available; archive and delete workflows unchanged.
+
+## Dedicated review workspace
+Admin and Trainer (TDO) use the separate **Attendance Validation** sidebar tab. Select a training session, filter by employee/status, open private photos for the employee, and verify or reject after training has ended. Attendance retains QR registration, scheduling and roster management plus a link to the selected session's validation page. No additional migration is required beyond 021.

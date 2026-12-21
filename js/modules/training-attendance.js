@@ -52,7 +52,7 @@ export async function renderAttendanceAdmin(root,ctx) {
   const totalPending=cards.reduce((sum,x)=>sum+Math.max(0,Number(x.participants)-Number(x.checked_in)),0);
   body.replaceChildren(
     el('div',{class:'attendance-hero'},el('div',{},el('h3',{},'Attendance Command Center'),
-      el('p',{class:'muted small'},'Create sessions, assign employees, and verify photo evidence without leaving this page.')),toggle),
+      el('p',{class:'muted small'},'Create sessions, generate registration QR codes and manage the employee roster.')),toggle),
     el('div',{class:'attendance-stats'},
       el('div',{class:'card attendance-stat'},el('strong',{},String(cards.length)),el('span',{},'Total sessions')),
       el('div',{class:'card attendance-stat'},el('strong',{},String(live)),el('span',{},'In progress')),
@@ -79,59 +79,8 @@ export async function renderAttendanceAdmin(root,ctx) {
    }},'Copy Link');
    const requestHost=el('div',{class:'stack'});
    const requestButton=el('button',{class:'btn btn--sm',type:'button',onclick:()=>renderRequestQueue(requestHost,ctx,s,draw)},'Training Requests');
-   const reviewHost=el('div',{class:'stack'});
    const verified=el('span',{class:'attendance-verified'},s.verified_count==null?'Verified attendance: migration 021 required':'Verified attendance: '+s.verified_count);
-   async function refreshVerified(){
-    const {data,error}=await ctx.sb.rpc('attendance_verified_count',{p_session_id:s.id});
-    verified.textContent=error?'Verified attendance: migration 021 required':'Verified attendance: '+data;
-   }
-   const reviews=el('button',{class:'btn btn--primary btn--sm',type:'button',onclick:async()=>{
-     reviewHost.replaceChildren(el('p',{class:'muted'},'Loading attendance evidence…'));
-     const {data,error}=await ctx.sb.rpc('attendance_review_queue_v2',{p_session_id:s.id});
-     if(error){reviewHost.replaceChildren(el('p',{class:'muted'},'Attendance review unavailable. Apply migration 021 in Supabase.'));return;}
-     reviewHost.replaceChildren(el('h3',{},'Attendance validation'));
-     const ended=Date.now()>=Date.parse(s.ends_at);
-     if(!ended)reviewHost.append(el('p',{class:'small muted'},'Final validation opens after '+dateLocal(s.ends_at)+'.'));
-     for(const row of data||[]){
-       const both=!!(row.time_in&&row.time_out&&row.evidence_path&&row.time_out_evidence_path);
-       const completed=!!(row.time_in&&row.time_out);
-       const status=row.verification_status==='approved'&&both?'Attended':row.verification_status==='rejected'?'Rejected':completed&&!both?'Incomplete':completed?'For validation':row.time_in?'Timed in':'Registered';
-       const duration=completed?Math.floor((Date.parse(row.time_out)-Date.parse(row.time_in))/60000):null;
-       const line=el('article',{class:'attendance-review-card'},el('div',{class:'attendance-session-header'},el('strong',{},row.employee_name),el('span',{class:'badge badge--'+(status==='Attended'?'green':status==='Rejected'||status==='Incomplete'?'red':'amber')},status)),
-         duration!==null?el('p',{class:'small muted'},'Attendance duration: '+Math.floor(duration/60)+'h '+duration%60+'m'):null);
-       const photos=el('div',{class:'attendance-review-photos'});
-       let imagesReady=both, loaded=0, approve=null;
-       for(const [label,path,time] of [['Time in',row.evidence_path,row.time_in],['Time out',row.time_out_evidence_path,row.time_out]]){
-         const slot=el('div',{class:'attendance-review-photo'},el('strong',{},label),el('span',{class:'small muted'},time?dateLocal(time):'Not recorded'));
-         if(path){
-           const {data:link,error:le}=await ctx.sb.storage.from('training-attendance').createSignedUrl(path,600);
-           if(!le&&link?.signedUrl){
-             const img=el('img',{src:link.signedUrl,alt:label+' evidence',loading:'eager',onload:()=>{loaded++;if(approve&&loaded===2&&imagesReady)approve.disabled=false;},onerror:()=>{imagesReady=false;if(approve)approve.disabled=true;slot.append(el('p',{class:'small muted'},'Photo failed to load. Refresh review.'));}});
-             slot.append(el('a',{href:link.signedUrl,target:'_blank',rel:'noopener noreferrer'},img));
-           }else{imagesReady=false;slot.append(el('p',{class:'small muted'},'Photo unavailable.'));}
-         }else slot.append(el('p',{class:'small muted'},'No photo submitted.'));
-         photos.append(slot);
-       }
-       line.append(photos);
-       if(row.reviewed_at)line.append(el('p',{class:'small muted'},'Reviewed '+dateLocal(row.reviewed_at)),row.review_note?el('p',{},row.review_note):null);
-       if(row.verification_status==='pending'&&ended&&completed&&!s.archived_at){
-         const reason=el('textarea',{class:'input',rows:'2',placeholder:'Reason required for rejection','aria-label':'Rejection reason'});
-         const reject=el('button',{class:'btn btn--sm btn--danger',type:'button',onclick:()=>decide(false)},'Reject attendance');
-         approve=el('button',{class:'btn btn--primary',type:'button',disabled:!(imagesReady&&loaded===2),onclick:()=>decide(true)},'Verify as attended');
-         async function decide(approved){
-           const note=reason.value.trim();
-           if(!approved&&!note)return ctx.toast('Enter a rejection reason.','error');
-           approve.disabled=true;reject.disabled=true;
-           const {error:e}=await ctx.sb.rpc('attendance_review',{p_session_id:s.id,p_technician_id:row.technician_id,p_approved:approved,p_note:note||null});
-           if(e){ctx.toast(friendlyError(e),'error');approve.disabled=!(imagesReady&&loaded===2);reject.disabled=false;return;}
-           ctx.toast(approved?'Verified as attended.':'Attendance rejected.','success');await refreshVerified();reviews.click();
-         }
-         line.append(reason,el('div',{class:'attendance-review-actions'},approve,reject));
-       }
-       reviewHost.append(line);
-     }
-     if(!data?.length)reviewHost.append(el('p',{class:'muted'},'No employees assigned.'));
-   }},'View Attendance & Photos');
+   const reviewLink=el('a',{class:'btn btn--sm',href:'#/attendance-validation/'+s.id},'Attendance Validation');
    const actions=el('div',{class:'attendance-manage-actions'});
    const editor=el('div',{class:'attendance-form-grid'});
    const editType=el('select',{class:'input','aria-label':'Edit training type'},(types.data||[]).map(t=>el('option',{value:t.id},t.name)));
@@ -174,7 +123,7 @@ export async function renderAttendanceAdmin(root,ctx) {
    body.append(el('section',{class:'card portal-card attendance-session-card'},el('h3',{},s.title),
     el('p',{class:'small muted'},dateLocal(s.starts_at)+' – '+dateLocal(s.ends_at)+' · '+(s.venue||'No venue')),
     el('div',{class:'attendance-counts'},el('p',{class:'small'},s.checked_in+' checked in / '+s.participants+' assigned'),verified),
-    actions,editor,el('div',{class:'row'},employee,assign,qrButton,copy,requestButton,reviews),qrHost,requestHost,reviewHost));
+    actions,editor,el('div',{class:'row'},employee,assign,qrButton,copy,requestButton,reviewLink),qrHost,requestHost));
   }
   if(!(sessions.data||[]).some(x=>showArchived?!!x.archived_at:!x.archived_at))body.append(el('div',{class:'card portal-card'},showArchived?'No archived sessions.':'No active sessions. Click + New Training Session to get started.'));
  }

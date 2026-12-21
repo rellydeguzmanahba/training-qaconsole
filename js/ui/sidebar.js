@@ -1,4 +1,4 @@
-import { ROUTES, EMPLOYEE_ROUTES } from '../routes.js';
+import { ROUTES, EMPLOYEE_ROUTES } from '../routes.js?v=20261221validation3';
 import { el } from '../utils/dom.js';
 import { icon } from './icons.js';
 import { ensureCss } from '../utils/styles.js';
@@ -40,7 +40,7 @@ export function initSidebar(role) {
     el('span', { class: 'avatar', 'aria-hidden': 'true' }, name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()),
     el('span', { class: 'sidebar__user-text' }, el('strong', {}, name), el('small', {}, roleText))), collapse);
 
-  sidebar.insertBefore(el('div',{class:'sidebar__build',title:'Dashboard release identifier'},'AHBA Console · Build 2026.10.29.15'),collapse);
+  sidebar.insertBefore(el('div',{class:'sidebar__build',title:'Dashboard release identifier'},'AHBA Console · Build 2026.12.21.3'),collapse);
   collapse.replaceChildren(icon('collapse'));
   collapse.setAttribute('aria-label', 'Collapse sidebar');
   try { body.classList.toggle('sidebar-collapsed', localStorage.getItem(KEY) === '1'); } catch { /* storage blocked */ }
@@ -77,3 +77,4 @@ export function setActive(path) {
   });
   if (body.classList.contains('drawer-open')) toggleDrawer(false);
 }
+
