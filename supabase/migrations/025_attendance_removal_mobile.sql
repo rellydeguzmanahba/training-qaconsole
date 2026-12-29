@@ -233,7 +233,7 @@ $$;
 revoke all on function public.attendance_set_removed(uuid,uuid,text,boolean,text),public.attendance_review_queue_v5(uuid) from public,anon,authenticated;
 grant execute on function public.attendance_set_removed(uuid,uuid,text,boolean,text),public.attendance_review_queue_v5(uuid) to authenticated;
 create or replace function public.guest_training_preview(p_token uuid)
-returns jsonb language plpgsql security definer set search_path='' as $
+returns jsonb language plpgsql security definer set search_path='' as $$
 declare result jsonb;
 begin
  if not public.guest_training_eligible() then raise exception 'Verified unlinked participant account required'; end if;
@@ -244,7 +244,7 @@ begin
  from public.training_sessions s where s.qr_token=p_token and s.archived_at is null;
  if result is null then raise exception 'Training session unavailable'; end if;
  return result;
-end $;
+end $$;
 
 notify pgrst,'reload schema';
 commit;
