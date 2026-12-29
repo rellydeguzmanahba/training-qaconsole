@@ -111,3 +111,31 @@ export function renderNotice(root, { title, message, actions = [] }) {
     el('div', { class: 'row' }, actions.map((a) => el('button', { class: `btn ${a.class || ''}`, type: 'button', onclick: a.onClick }, a.label)))));
 }
 
+
+export function renderPasswordSetup(root,{onSubmit,onSignOut}){
+  const password=el('input',{id:'new-password',class:'input',type:'password',autocomplete:'new-password',required:true,minlength:12,maxlength:72});
+  const confirmation=el('input',{id:'confirm-password',class:'input',type:'password',autocomplete:'new-password',required:true,minlength:12,maxlength:72});
+  const err=el('div',{class:'alert alert--error',role:'alert',hidden:true});
+  const btn=el('button',{class:'btn btn--primary login-submit',type:'submit'},'Create password and continue');
+  const out=el('button',{class:'btn login-submit',type:'button',onclick:onSignOut},'Sign out');
+  const form=el('form',{class:'login-form',novalidate:true},err,
+    el('div',{class:'field'},el('label',{for:'new-password'},'Create password'),password),
+    el('div',{class:'field'},el('label',{for:'confirm-password'},'Confirm password'),confirmation),
+    btn,out);
+  form.addEventListener('submit',e=>{
+    e.preventDefault();err.hidden=true;
+    if(password.value.length<12||new TextEncoder().encode(password.value).length>72){err.textContent='Use a password of 12 characters or more, up to 72 bytes.';err.hidden=false;return;}
+    if(password.value!==confirmation.value){err.textContent='The passwords do not match.';err.hidden=false;return;}
+    guarded(btn,async()=>{
+      out.disabled=true;
+      try{
+        const result=await onSubmit(password.value,confirmation.value);
+        if(result?.error){err.textContent=result.error;err.hidden=false;}
+      }catch{err.textContent='Could not finish password setup. Please try again.';err.hidden=false;}
+      finally{password.value='';confirmation.value='';out.disabled=false;}
+    });
+  });
+  root.replaceChildren(el('div',{class:'auth-card'},brand(),el('h2',{},'Create your password'),
+    el('p',{class:'muted',style:'margin:8px 0 20px'},'Your email is verified. Create a password once so you can sign in next time without requesting another magic link.'),form));
+  password.focus();
+}

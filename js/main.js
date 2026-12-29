@@ -1,8 +1,9 @@
 import { APP } from './config.js';
 import { sb } from './supabase.js';
 import { getSession, signIn, signOut, fetchProfile } from './auth.js';
-import { renderLogin, renderNotice } from './ui/auth-screens.js?v=20261229magic1';
+import { renderLogin, renderNotice, renderPasswordSetup } from './ui/auth-screens.js?v=20261229password1';
 import { requestTrainingMagicLink } from './auth-magic.js?v=20261229magic1';
+import { setTrainingPassword } from './auth-password-setup.js?v=20261229password1';
 import { initSidebar } from './ui/sidebar.js?v=20261229participant1';
 import { icon } from './ui/icons.js';
 import { startRouter, stopRouter, navigate } from './router.js?v=20261229participant1';
@@ -112,6 +113,29 @@ async function apply(session) {
 
   currentUserId = session.user.id;
   if(profile?.role==='viewer'&&(!profile.active||pendingTrainingToken)){
+    const status=await sb.rpc('guest_training_password_status');
+    if(status.data==='required'&&!status.error){
+      stopSession();show('auth');
+      if(pendingTrainingToken){const url=new URL(location.href);url.searchParams.set('attendance',pendingTrainingToken);history.replaceState(null,'',url.href);}
+      renderPasswordSetup($('auth-root'),{
+        onSubmit:async(password,confirmation)=>{
+          const result=await setTrainingPassword(sb,session.user.id,password,confirmation);
+          if(result.ok){
+            currentUserId=null;
+            await apply(await getSession());
+          }
+          return result;
+        },
+        onSignOut:signOut
+      });
+      return;
+    }
+    if(status.error&&status.error.code!=='PGRST202'){
+      stopSession();show('auth');
+      renderNotice($('auth-root'),{title:'Could not check your account',message:'Ask your TDO to check database migration 023, then try again.',actions:[{label:'Check again',class:'btn--primary',onClick:()=>{currentUserId=null;apply(session);}},{label:'Sign out',onClick:signOut}]});
+      return;
+    }
+    // Before 023 is installed, retain the previous 022 attendance flow rather than interrupt a live training.
     const {data:eligible,error}=await sb.rpc('guest_training_eligible');
     if(eligible===true&&!error){
       const meta=session.user.user_metadata||{};
