@@ -1,4 +1,4 @@
-const ALL = ['admin', 'qa', 'trainer', 'supervisor', 'viewer'];
+const ALL = ['admin', 'qa', 'trainer', 'supervisor'];
 
 // module = file in js/modules/<module>.js exporting render(container, ctx) [, destroy()]
 export const ROUTES = [
@@ -17,9 +17,6 @@ export const ROUTES = [
 ];
 // Employee accounts use the same sidebar shell as staff, but only personal routes.
 export const EMPLOYEE_ROUTES = [
-  { path: 'dashboard', title: 'My Dashboard', icon: 'grid', module: 'portal', roles: ['technician'], group: 'My Portal' },
-  { path: 'violations', title: 'My Violations', icon: 'alert', module: 'portal', roles: ['technician'], group: 'My Portal' },
-  { path: 'monitoring', title: 'My Monitoring', icon: 'refresh', module: 'portal', roles: ['technician'], group: 'My Portal' },
   { path: 'training', title: 'My Training', icon: 'book', module: 'portal', roles: ['technician'], group: 'My Portal' },
   { path: 'exam-generator', title: 'My Examinations', icon: 'book', module: 'exam-generator', roles: ['technician'], group: 'My Portal' },
 ];
@@ -27,4 +24,9 @@ export const DEFAULT_ROUTE = 'dashboard';
 
 
 
-export const PARTICIPANT_ROUTES = [{path:'training',title:'My Training',icon:'book',module:'training-participant',roles:['participant'],group:'My Portal'}];
+export const PARTICIPANT_ROUTES = [
+  {path:'training',title:'My Training',icon:'book',module:'training-participant',roles:['participant','viewer'],group:'My Portal'},
+  {path:'exam-generator',title:'My Examinations',icon:'book',module:'exam-generator',roles:['participant','viewer'],group:'My Portal'}
+];
+export const isLearner = role => ['technician','participant','viewer'].includes(role);
+export const routesForRole = role => (role === 'technician' ? EMPLOYEE_ROUTES : isLearner(role) ? PARTICIPANT_ROUTES : ROUTES).filter(r => r.roles.includes(role));

@@ -1,4 +1,4 @@
-import { ROUTES, EMPLOYEE_ROUTES, PARTICIPANT_ROUTES } from '../routes.js?v=20261229participant1';
+import { routesForRole, isLearner } from '../routes.js?v=20261229access1';
 import { el } from '../utils/dom.js';
 import { icon } from './icons.js';
 import { ensureCss } from '../utils/styles.js';
@@ -12,7 +12,7 @@ export function initSidebar(role) {
   ensureCss('css/theme.css');
   ensureCss('css/command-center.css');            // design system (scoped to the signed-in app)
   installTabKeys();
-  document.body.classList.toggle('role-technician', ['technician','participant'].includes(role));
+  document.body.classList.toggle('role-technician', isLearner(role));
   ensureCss('css/portal.css');
   ensureCss('css/mobile.css?v=20261029o'); // Attendance workspace styles are needed for admin and trainer too.
   const app = document.getElementById('app');
@@ -20,7 +20,7 @@ export function initSidebar(role) {
   nav.replaceChildren();
   nav.setAttribute('aria-label', 'Main');
   let lastGroup = null;
-  for (const r of (role === 'participant' ? PARTICIPANT_ROUTES : role === 'technician' ? EMPLOYEE_ROUTES : ROUTES).filter((x) => x.roles.includes(role))) {
+  for (const r of routesForRole(role)) {
     if (r.group && r.group !== lastGroup) nav.append(el('div', { class: 'nav__group', role: 'presentation' }, r.group));
     lastGroup = r.group || null;
     nav.append(el('a', { class: 'nav__item', href: `#/${r.path}`, dataset: { path: r.path }, title: r.title },
@@ -40,7 +40,7 @@ export function initSidebar(role) {
     el('span', { class: 'avatar', 'aria-hidden': 'true' }, name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()),
     el('span', { class: 'sidebar__user-text' }, el('strong', {}, name), el('small', {}, roleText))), collapse);
 
-  sidebar.insertBefore(el('div',{class:'sidebar__build',title:'Dashboard release identifier'},'AHBA Console · Build 2026.12.29.1'),collapse);
+  sidebar.insertBefore(el('div',{class:'sidebar__build',title:'Dashboard release identifier'},'AHBA Console · Build 2026.12.29.2'),collapse);
   collapse.replaceChildren(icon('collapse'));
   collapse.setAttribute('aria-label', 'Collapse sidebar');
   try { body.classList.toggle('sidebar-collapsed', localStorage.getItem(KEY) === '1'); } catch { /* storage blocked */ }

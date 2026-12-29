@@ -4,9 +4,9 @@ import { getSession, signIn, signOut, fetchProfile } from './auth.js';
 import { renderLogin, renderNotice, renderPasswordSetup } from './ui/auth-screens.js?v=20261229mobile1';
 import { requestTrainingMagicLink } from './auth-magic.js?v=20261229photo1';
 import { setTrainingPassword } from './auth-password-setup.js?v=20261229password1';
-import { initSidebar } from './ui/sidebar.js?v=20261229participant1';
+import { initSidebar } from './ui/sidebar.js?v=20261229access1';
 import { icon } from './ui/icons.js';
-import { startRouter, stopRouter, navigate } from './router.js?v=20261229photo1';
+import { startRouter, stopRouter, navigate } from './router.js?v=20261229access1';
 import { can } from './permissions.js';
 import { toast } from './ui/toast.js';
 import { confirmDialog, showModal } from './ui/dialog.js';
@@ -80,7 +80,7 @@ function startSession(profile) {
   };
   if(profile.role!=='participant')initPwa(profile.role);
   if(['technician','participant'].includes(profile.role)&&pendingTrainingToken){const url=new URL(location.href);url.searchParams.delete('attendance');url.hash='/training?attendance='+pendingTrainingToken;history.replaceState(null,'',url.href);pendingTrainingToken=null;}
-  if(profile.role==='participant'&&!location.hash.startsWith('#/training'))history.replaceState(null,'',location.pathname+location.search+'#/training');
+  if(['technician','participant'].includes(profile.role)&&!/^#\/?(?:training|exam-generator)(?:[/?]|$)/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+'#/training');
   startRouter(ctx);
 
   lastActive = Date.now();
@@ -112,7 +112,7 @@ async function apply(session) {
   }
 
   currentUserId = session.user.id;
-  if(profile?.role==='viewer'&&(!profile.active||pendingTrainingToken)){
+  if(profile?.role==='viewer'){
     const status=await sb.rpc('guest_training_password_status');
     if(status.data==='required'&&!status.error){
       stopSession();show('auth');
@@ -141,7 +141,7 @@ async function apply(session) {
       const meta=session.user.user_metadata||{};
       return startSession({...profile,role:'participant',trainingFirstName:meta.training_first_name,trainingLastName:meta.training_last_name});
     }
-    if(pendingTrainingToken){
+    {
       stopSession();show('auth');
       renderNotice($('auth-root'),{title:'Training attendance not available',message:error?'Ask your TDO to apply database migration 022, then check again.':'Verify your email first, then scan the training QR again.',actions:[{label:'Check again',class:'btn--primary',onClick:()=>{currentUserId=null;apply(session);}},{label:'Sign out',onClick:()=>signOut()}]});
       return;

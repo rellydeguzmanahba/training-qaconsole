@@ -252,7 +252,14 @@ export function renderExamGenerator(root, ctx) {
   const manualDraft=el('details',{class:'card exam-manual'},el('summary',{},'＋ Advanced: Build an examination from existing questions'),el('div',{class:'stack'},el('h3',{},'Optional: Build examination from existing Question Bank'),el('p',{class:'muted small'},'Only use this if you want to combine previously saved questions. Uploaded files already create a draft automatically.'),field('Title',title),field('Questions per attempt',count),field('Passing score (%)',passing),field('Duration (minutes)',duration),field('Allowed attempts',attempts),pool,create));
   const listing=el('div',{class:'stack'},el('h3',{},'Saved examinations'));
   let employees=[];
-  try{employees=await rows('profiles',t=>t.select('user_id,full_name,role,active').eq('role','technician').eq('active',true).order('full_name').limit(1000));}
+  try{
+    const roster=await sb.rpc('exam_eligible_learners');
+    if(roster.error){
+      if(roster.error.code!=='PGRST202')throw roster.error;
+      employees=await rows('profiles',t=>t.select('user_id,full_name,role,active').in('role',['technician','viewer']).eq('active',true).order('full_name').limit(1000));
+      info('Apply the learner access migration to include verified QR attendees who are not marked active.');
+    }else employees=roster.data||[];
+  }
   catch(e){info('Could not load employee directory: '+String(e.message||e));}
   const employeeList=el('datalist',{id:'exam-employee-lookup'});
   employees.forEach(p=>employeeList.append(el('option',{value:p.full_name})));
@@ -285,7 +292,7 @@ export function renderExamGenerator(root, ctx) {
    const card=el('article',{class:'card stack exam-saved__card'},
     el('div',{class:'exam-saved__heading'},el('div',{},el('strong',{},e.title),el('p',{class:'muted small'},e.question_count+' questions · '+e.passing_percent+'% passing · '+e.duration_minutes+' min · '+(e.active?'Active':'Draft')))),
     field('Assign an existing employee',search),
-    el('p',{class:'muted small'},employees.length?'Start typing a name and choose an employee from the suggestions.':'No active technician accounts available in the employee directory.'),
+    el('p',{class:'muted small'},employees.length?'Start typing a name and choose an employee from the suggestions.':'No eligible employee or training participant accounts available.'),
     el('div',{class:'row'},assign,toggle,...(e.active?[]:[remove])));
    listing.append(card);
   });
@@ -293,7 +300,7 @@ export function renderExamGenerator(root, ctx) {
  }
  async function take(){
   panel.replaceChildren();
-  const assigned=await rows('exam_assignments',t=>t.select('exam_id,exams(id,title,question_count,duration_minutes,active)').limit(100));
+  const assigned=await rows('exam_assignments',t=>t.select('exam_id,exams(id,title,question_count,duration_minutes,active)').eq('user_id',ctx.profile.user_id).limit(100));
   for(const x of assigned){
    const e=x.exams;if(!e?.active)continue;
    panel.append(el('div',{class:'card stack'},el('strong',{},e.title),el('p',{class:'muted small'},e.question_count+' questions · '+e.duration_minutes+' minutes'),btn('Start / Resume',async()=>{
@@ -323,7 +330,7 @@ export function renderExamGenerator(root, ctx) {
   panel.append(el('h3',{},'Recent examination attempts'),...r.map(a=>el('div',{class:'card'},(a.user_id||'')+' · '+(a.score??'Pending')+'/'+(a.total??'—')+' · '+(a.passed===null?'In progress':a.passed?'Passed':'Failed')+' · '+(a.submitted_at||''))));
  }
  const tabButtons=new Map();
- const heading=el('div',{class:'exam-hub__intro'},el('div',{},el('span',{class:'exam-hub__eyebrow'},'AHBA • TRAINING & QUALITY'),el('h3',{},'Examination Workspace'),el('p',{class:'muted small'},'Upload and organize assessments, assign employees, and monitor examination results.')));
+ const heading=el('div',{class:'exam-hub__intro'},el('div',{},el('span',{class:'exam-hub__eyebrow'},'AHBA • TRAINING & QUALITY'),el('h3',{},trainer?'Examination Workspace':'My Examinations'),el('p',{class:'muted small'},trainer?'Upload and organize assessments, assign employees, and monitor examination results.':'View and take your assigned examinations.')));
  const summary=el('div',{class:'exam-hub__metrics'});
  const sectionHead=el('div',{class:'exam-hub__section-head'});
  const sectionTitle=el('h3',{},'');
@@ -358,7 +365,7 @@ export function renderExamGenerator(root, ctx) {
  }
  function selectTab(label){
   const fn={ 'Question Bank':questions,'Examinations':exams,'Results':results,'Take Exam':take }[label];
-  if(!fn)return;
+  if(!fn||(!trainer&&label!=='Take Exam'))return;
   for(const [name,button] of tabButtons){const active=name===label;button.classList.toggle('is-active',active);button.setAttribute('aria-selected',String(active));}
   const [title,help]=descriptions[label];sectionTitle.textContent=title;sectionHelp.textContent=help;
   status.textContent='';panel.replaceChildren(el('div',{class:'exam-hub__loading'},'Loading '+title+'…'));
