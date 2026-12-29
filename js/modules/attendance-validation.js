@@ -1,5 +1,8 @@
 import { el } from '../utils/dom.js';
 import { friendlyError } from '../utils/errors.js';
+import { loadPrivateEvidence } from '../portal/private-evidence.js?v=20261229photo1';
+let activeCleanup=null;
+export function destroy(){activeCleanup?.();activeCleanup=null;}
 
 const fmt=v=>v?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(v)):'Not recorded';
 const both=r=>Boolean(r.time_in&&r.time_out&&r.evidence_path&&r.time_out_evidence_path&&r.evidence_path!==r.time_out_evidence_path);
@@ -30,10 +33,15 @@ export async function render(root,ctx){
  const details=el('div',{class:'stack'});
  const roster=el('div',{class:'stack'});
  let rows=[],session=null,version=0,loadedSession=null,removalAvailable=false;
+ const photoUrls=new Map(),photoRequests=new Map(),dialogs=new Set();
+ function releaseHost(host){photoRequests.delete(host);for(const url of photoUrls.get(host)||[])URL.revokeObjectURL(url);photoUrls.delete(host);}
+ function clearEvidence(){for(const dialog of dialogs){dialog.remove();}dialogs.clear();for(const host of Array.from(photoRequests.keys()))releaseHost(host);for(const host of Array.from(photoUrls.keys()))releaseHost(host);}
+ activeCleanup=clearEvidence;
  const refresh=el('button',{class:'btn btn--primary',type:'button',onclick:()=>load()},'Refresh');
  root.append(el('section',{class:'card attendance-validation-controls'},el('label',{},'Training session',selection),
    el('label',{},'Participant',search),el('label',{},'Status',filter),refresh),details,summary,roster);
  async function load(){
+  clearEvidence();
   const ticket=++version;
   session=sessions.find(s=>s.id===selection.value);rows=[];loadedSession=null;removalAvailable=false;
   refresh.disabled=true;summary.replaceChildren();roster.replaceChildren(el('p',{class:'muted'},'Loading attendance…'));
@@ -55,6 +63,7 @@ export async function render(root,ctx){
  }
  function draw(){
   if(!session||loadedSession!==session.id)return;
+  clearEvidence();
   const s=session;
   const statusRows=rows.map(row=>({row,status:reviewStatus(row,s)}));
   const counts=[['Assigned',rows.filter(r=>!r.removed_at).length],['For validation',statusRows.filter(x=>x.status==='For validation').length],['Verified attended',statusRows.filter(x=>x.status==='Attended').length],['Incomplete / absent',statusRows.filter(x=>['Incomplete','Absent'].includes(x.status)).length]];
@@ -67,7 +76,7 @@ export async function render(root,ctx){
    const duration=row.time_in&&row.time_out?Math.floor((Date.parse(row.time_out)-Date.parse(row.time_in))/60000):null;
    const host=el('div',{class:'stack'});
    const open=el('button',{class:'btn btn--sm',type:'button',onclick:async()=>{
-    if(!host.hidden&&host.childNodes.length){host.hidden=true;open.textContent='Review photos';return;}
+    if(!host.hidden&&host.childNodes.length){host.hidden=true;releaseHost(host);host.replaceChildren();open.textContent='Review photos';return;}
     host.hidden=false;open.textContent='Hide photos';await photoReview(host,row,s);
    }},'Review photos');
    host.hidden=true;
@@ -93,42 +102,58 @@ export async function render(root,ctx){
    roster.append(el('article',{class:'card attendance-review-card'},el('div',{class:'attendance-session-header'},el('h3',{},row.employee_name),badge(status)),row.participant_kind==='participant'?el('p',{class:'small muted'},'QR participant · '+(row.participant_email||'')):null,row.temporary_bypass?el('p',{class:'badge badge--amber'},'Recorded outside normal timing · TDO bypass'):null,el('div',{class:'attendance-review-times'},el('p',{},el('strong',{},'Time in'),el('span',{class:'small muted'},fmt(row.time_in))),el('p',{},el('strong',{},'Time out'),el('span',{class:'small muted'},fmt(row.time_out)))),duration!==null?el('p',{class:'small muted'},'Attendance duration: '+Math.floor(duration/60)+'h '+duration%60+'m'):null,row.reviewed_at?el('p',{class:'small muted'},'Reviewed '+fmt(row.reviewed_at)):null,row.review_note?el('p',{},'Review note: '+row.review_note):null,row.removed_at?el('p',{class:'small muted'},'Removed '+fmt(row.removed_at)+' · '+(row.removal_reason||'')):null,actions,removalPanel,host));
   }
  }
- function showPhoto(label,url){
+ function showPhoto(label,url,isBlob,path){
    const dialog=el('dialog',{class:'attendance-photo-dialog','aria-label':label+' photo preview'});
    const close=el('button',{class:'btn btn--primary',type:'button',onclick:()=>typeof dialog.close==='function'?dialog.close():dialog.remove()},'Close preview');
    const image=el('img',{src:url,alt:label+' evidence'});
-   dialog.append(el('div',{class:'attendance-photo-dialog-header'},el('strong',{},label+' photo'),close),el('div',{class:'attendance-photo-dialog-image'},image),el('a',{class:'btn',href:url,target:'_blank',rel:'noopener noreferrer'},'Open original'));
-   document.body.append(dialog);
-   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+   const original=el('a',{class:'btn',href:url,target:isBlob?null:'_blank',rel:'noopener noreferrer',download:isBlob?label.toLowerCase().replace(' ','-')+'-evidence.'+(/\.png$/i.test(path)?'png':/\.webp$/i.test(path)?'webp':'jpg'):null},isBlob?'Download original':'Open original');
+   dialog.append(el('div',{class:'attendance-photo-dialog-header'},el('strong',{},label+' photo'),close),el('div',{class:'attendance-photo-dialog-image'},image),original);
+   document.body.append(dialog);dialogs.add(dialog);
+   dialog.addEventListener('close',()=>{dialogs.delete(dialog);dialog.remove();},{once:true});
    if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
  }
  async function photoReview(host,row,s){
+  releaseHost(host);
+  const request=Symbol();photoRequests.set(host,request);
+  const current=()=>photoRequests.get(host)===request&&host.isConnected&&!host.hidden;
   host.replaceChildren(el('p',{class:'muted'},'Loading private photos…'));
   const photos=el('div',{class:'attendance-review-photos'});
-  let loaded=0,imagesReady=both(row),approve=null;
-  for(const [label,path,time] of [['Time in',row.evidence_path,row.time_in],['Time out',row.time_out_evidence_path,row.time_out]]){
+  const loaded=new Set();
+  const expected=both(row);
+  let approve=null;
+  const ready=()=>expected&&loaded.size===2;
+  const refreshApproval=()=>{if(approve)approve.disabled=!ready();};
+  const items=[['Time in',row.evidence_path,row.time_in],['Time out',row.time_out_evidence_path,row.time_out]];
+  for(const [label,path,time] of items){
    const slot=el('div',{class:'attendance-review-photo'},el('strong',{},label),el('span',{class:'small muted'},fmt(time)));
    if(path){
-    try{
-     const {data,error}=await ctx.sb.storage.from('training-attendance').createSignedUrl(path,600);
-     if(error||!data?.signedUrl)throw error||new Error('Missing photo');
-     const img=el('img',{alt:label+' evidence',onload:()=>{loaded++;if(approve&&imagesReady&&loaded===2)approve.disabled=false;},onerror:()=>{imagesReady=false;if(approve)approve.disabled=true;slot.append(el('p',{class:'small muted'},'Photo could not load. Refresh the review.'));}});
-     img.src=data.signedUrl;
-     const imageButton=el('button',{class:'attendance-photo-open',type:'button','aria-label':'View full '+label+' photo',onclick:()=>showPhoto(label,data.signedUrl)} ,img);
-     slot.append(imageButton,el('button',{class:'btn btn--sm',type:'button',onclick:()=>showPhoto(label,data.signedUrl)},'View full photo'));
-    }catch{imagesReady=false;slot.append(el('p',{class:'small muted'},'Photo unavailable.'));}
+    const result=await loadPrivateEvidence(ctx.sb,path);
+    if(!current())return;
+    if(result.error){
+     slot.append(el('p',{class:'small muted'},result.error),el('button',{class:'btn btn--sm',type:'button',onclick:()=>photoReview(host,row,s)},'Retry photo'));
+    }else{
+     const isBlob=Boolean(result.blob);
+     const url=isBlob?URL.createObjectURL(result.blob):result.signedUrl;
+     if(isBlob){if(!photoUrls.has(host))photoUrls.set(host,new Set());photoUrls.get(host).add(url);}
+     const failure=el('p',{class:'small muted',hidden:true},'Photo received but the browser could not display it. Retry or open the original.');
+     const img=el('img',{alt:label+' evidence',onload:()=>{if(!current())return;loaded.add(label);failure.hidden=true;refreshApproval();},onerror:()=>{if(!current())return;loaded.delete(label);failure.hidden=false;refreshApproval();}});
+     img.src=url;
+     const imageButton=el('button',{class:'attendance-photo-open',type:'button','aria-label':'View full '+label+' photo',onclick:()=>showPhoto(label,url,isBlob,path)},img);
+     slot.append(imageButton,failure,el('div',{class:'attendance-row-actions'},el('button',{class:'btn btn--sm',type:'button',onclick:()=>showPhoto(label,url,isBlob,path)},'View full photo'),el('button',{class:'btn btn--sm',type:'button',onclick:()=>photoReview(host,row,s)},'Retry photo')));
+    }
    }else slot.append(el('p',{class:'small muted'},'No photo submitted.'));
    photos.append(slot);
   }
+  if(!current())return;
   host.replaceChildren(photos);
   const ended=Date.now()>=Date.parse(s.ends_at);
   if(s.archived_at||row.removed_at||!ended||row.verification_status!=='pending'||!row.time_in||!row.time_out)return;
   const reason=el('textarea',{class:'input',rows:'2',placeholder:'Reason required for rejection','aria-label':'Rejection reason'});
-  approve=el('button',{class:'btn btn--primary',type:'button',disabled:!(imagesReady&&loaded===2),onclick:()=>decide(true)},'Verify as attended');
+  approve=el('button',{class:'btn btn--primary',type:'button',disabled:!ready(),onclick:()=>decide(true)},'Verify as attended');
   const reject=el('button',{class:'btn btn--danger',type:'button',onclick:()=>decide(false)},'Reject attendance');
   async function decide(approved){
    const note=reason.value.trim();
-   if(approved&&!(imagesReady&&loaded===2))return;
+   if(approved&&!ready())return;
    if(!approved&&!note)return ctx.toast('Enter a rejection reason.','error');
    approve.disabled=true;reject.disabled=true;
    try{
@@ -136,7 +161,7 @@ export async function render(root,ctx){
     if(error)throw error;
     ctx.toast(approved?'Verified as attended.':'Attendance rejected.','success');
     if(selection.value===s.id)await load();
-   }catch(e){ctx.toast(friendlyError(e),'error');approve.disabled=!(imagesReady&&loaded===2);reject.disabled=false;}
+   }catch(e){ctx.toast(friendlyError(e),'error');approve.disabled=!ready();reject.disabled=false;}
   }
   host.append(reason,el('div',{class:'attendance-review-actions'},approve,reject));
  }

@@ -4,7 +4,7 @@ const messages = {
   email_provider_disabled: 'Email authentication is disabled in Supabase.',
   otp_disabled: 'Magic links are disabled in Supabase.',
   email_address_not_authorized: 'The email service does not deliver to this address. Ask your TDO to configure custom SMTP.',
-  over_email_send_rate_limit: 'The email sending limit has been reached. Wait before trying again or contact your TDO.',
+  over_email_send_rate_limit: 'The training project email limit has been reached. If you already have a password, choose Sign in with password instead. New participants: ask the TDO to configure custom SMTP.',
   over_request_rate_limit: 'Too many requests. Please wait before trying again.',
   email_address_invalid: 'Enter a valid email address.',
   validation_failed: 'Check your email and name, then try again.',
