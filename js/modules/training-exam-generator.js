@@ -323,6 +323,7 @@ export function renderExamGenerator(root, ctx) {
    })));
   }
   if(!panel.childElementCount)panel.append(el('div',{class:'card'},'No active examinations assigned to your account.'));
+  panel.append(btn('Refresh assigned exams',()=>selectTab('Take Exam')));
  }
  async function results(){
   panel.replaceChildren();

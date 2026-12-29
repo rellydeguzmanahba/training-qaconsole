@@ -6,7 +6,7 @@ import { requestTrainingOtp, verifyTrainingOtp } from './auth-magic.js?v=2026122
 import { setTrainingPassword } from './auth-password-setup.js?v=20261229otp1';
 import { initSidebar } from './ui/sidebar.js?v=20261229access1';
 import { icon } from './ui/icons.js';
-import { startRouter, stopRouter, navigate } from './router.js?v=20261229phone2';
+import { startRouter, stopRouter, navigate } from './router.js?v=20261229sessionexam1';
 import { can } from './permissions.js';
 import { toast } from './ui/toast.js';
 import { confirmDialog, showModal } from './ui/dialog.js';

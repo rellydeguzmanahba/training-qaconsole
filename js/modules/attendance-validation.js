@@ -31,6 +31,7 @@ export async function render(root,ctx){
  const search=el('input',{class:'input',type:'search',placeholder:'Find participant','aria-label':'Find participant'});
  const summary=el('div',{class:'attendance-validation-stats'});
  const details=el('div',{class:'stack'});
+ const examPanel=el('section',{class:'card stack'});
  const roster=el('div',{class:'stack'});
  let rows=[],session=null,version=0,loadedSession=null,removalAvailable=false;
  const photoUrls=new Map(),photoRequests=new Map(),dialogs=new Set();
@@ -39,13 +40,14 @@ export async function render(root,ctx){
  activeCleanup=clearEvidence;
  const refresh=el('button',{class:'btn btn--primary',type:'button',onclick:()=>load()},'Refresh');
  root.append(el('section',{class:'card attendance-validation-controls'},el('label',{},'Training session',selection),
-   el('label',{},'Participant',search),el('label',{},'Status',filter),refresh),details,summary,roster);
+   el('label',{},'Participant',search),el('label',{},'Status',filter),refresh),details,examPanel,summary,roster);
  async function load(){
   clearEvidence();
   const ticket=++version;
   session=sessions.find(s=>s.id===selection.value);rows=[];loadedSession=null;removalAvailable=false;
   refresh.disabled=true;summary.replaceChildren();roster.replaceChildren(el('p',{class:'muted'},'Loading attendance…'));
   details.replaceChildren(el('section',{class:'card'},el('h3',{},session.title),el('p',{class:'small muted'},fmt(session.starts_at)+' – '+fmt(session.ends_at)+' · PHT'),el('p',{class:'small muted'},session.venue||'Venue not specified'),el('p',{class:'small muted'},session.archived_at?'Archived — review is read-only.':Date.now()<Date.parse(session.ends_at)?'Final validation opens after '+fmt(session.ends_at)+'.':'Training ended. Review submitted evidence.')));
+  void loadExam(session,ticket);
   try{
    let result=await ctx.sb.rpc('attendance_review_queue_v5',{p_session_id:session.id});
    const hasRemovalApi=!result.error;
@@ -60,6 +62,59 @@ export async function render(root,ctx){
    draw();
   }catch(e){if(ticket===version)roster.replaceChildren(el('p',{class:'muted'},friendlyError(e)));}
   finally{if(ticket===version)refresh.disabled=false;}
+ }
+ async function loadExam(s,ticket){
+  const current=()=>ticket===version&&selection.value===s.id&&examPanel.isConnected;
+  const title=()=>el('h3',{},'Session Examination');
+  examPanel.replaceChildren(title(),el('p',{class:'muted small'},'Loading examination settings…'));
+  try{
+   const [status,exams]=await Promise.all([
+    ctx.sb.rpc('training_session_exam_status',{p_session_id:s.id}),
+    ctx.sb.from('exams').select('id,title,active,question_count,duration_minutes').eq('active',true).order('title')
+   ]);
+   if(!current())return;
+   if(status.error)throw status.error;
+   if(exams.error)throw exams.error;
+   const info=status.data||{}, available=exams.data||[];
+   const options=[el('option',{value:''},'Select an active examination'),...available.map(e=>el('option',{value:e.id},e.title+' · '+e.question_count+' questions · '+e.duration_minutes+' min'))];
+   if(info.exam_id&&!available.some(e=>e.id===info.exam_id))options.push(el('option',{value:info.exam_id,disabled:true},(info.exam_title||'Linked examination')+' (inactive)'));
+   const choose=el('select',{class:'input','aria-label':'Session examination'},options);
+   choose.value=info.exam_id||'';
+   choose.disabled=Boolean(info.enabled||s.archived_at);
+   const activeChoice=()=>available.find(e=>e.id===choose.value);
+   const action=el('button',{class:'btn btn--primary',type:'button'},info.enabled?'Sync assignments':'Assign exam automatically');
+   const stop=el('button',{class:'btn',type:'button'},'Stop auto-assignment');
+   const updateButtons=()=>{action.disabled=Boolean(s.archived_at||!activeChoice());stop.disabled=Boolean(s.archived_at||!info.enabled);};
+   choose.addEventListener('change',updateButtons);updateButtons();
+   async function apply(enabled){
+    if(!current()||s.archived_at)return;
+    const selected=enabled?activeChoice():null;
+    if(enabled&&!selected)return;
+    if(!enabled&&!info.enabled)return;
+    if(!enabled&&!confirm('Stop future automatic examination assignments? Existing assignments and attempts will remain.'))return;
+    if(enabled&&!info.enabled&&!confirm('Assign "'+selected.title+'" to eligible timed-in attendees of "'+s.title+'", including future time-ins?'))return;
+    action.disabled=true;stop.disabled=true;choose.disabled=true;
+    try{
+     const {data,error}=await ctx.sb.rpc('training_session_exam_set',{p_session_id:s.id,p_exam_id:enabled?selected.id:info.exam_id,p_enabled:enabled});
+     if(error)throw error;
+     ctx.toast(enabled?'Examination linked. '+(data?.new_assignments??0)+' new assignment(s).':'Automatic assignment stopped.','success');
+     if(current())await loadExam(s,ticket);
+    }catch(e){ctx.toast(friendlyError(e),'error');if(current()){choose.disabled=Boolean(info.enabled||s.archived_at);updateButtons();}}
+   }
+   action.onclick=()=>apply(true);stop.onclick=()=>apply(false);
+   const count=(label,value)=>el('div',{class:'attendance-stat'},el('strong',{},String(value??0)),el('span',{},label));
+   examPanel.replaceChildren(title(),
+    el('p',{class:'small muted'},'Assign an active examination to participants who have recorded time-in, including later arrivals. Employees receive it in My Examinations; photo validation remains separate.'),
+    el('div',{class:'attendance-session-header'},el('strong',{},info.exam_title||'No examination linked'),el('span',{class:'badge badge--'+(info.enabled&&info.exam_active?'green':'amber')},info.enabled?(info.exam_active?'Auto-assignment on':'Linked exam inactive'):'Auto-assignment off')),
+    el('div',{class:'attendance-validation-stats'},count('Time-in entries',info.timed_in_count),count('Eligible accounts',info.eligible_count),count('Assigned exam',info.assigned_count)),
+    Number(info.timed_in_count)>Number(info.eligible_count)?el('p',{class:'small muted'},'Some time-in entries do not have a distinct eligible account yet. Sync after account setup.'):null,
+    el('label',{},'Examination',choose),
+    el('div',{class:'attendance-row-actions'},action,info.enabled?stop:null),
+    !available.length?el('p',{class:'small muted'},'Activate an examination in Examination Management first.'):null,
+    s.archived_at?el('p',{class:'small muted'},'Archived session — examination settings are read-only.'):null,
+    el('p',{class:'small muted'},'Stopping auto-assignment or removing attendance does not revoke exams already assigned.')
+   );
+  }catch(e){if(current())examPanel.replaceChildren(title(),el('p',{class:'muted small'},'Examination settings unavailable: '+friendlyError(e)),el('button',{class:'btn',type:'button',onclick:()=>loadExam(s,ticket)},'Retry examination settings'));}
  }
  function draw(){
   if(!session||loadedSession!==session.id)return;
