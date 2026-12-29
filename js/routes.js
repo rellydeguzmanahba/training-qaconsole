@@ -25,3 +25,6 @@ export const EMPLOYEE_ROUTES = [
 ];
 export const DEFAULT_ROUTE = 'dashboard';
 
+
+
+export const PARTICIPANT_ROUTES = [{path:'training',title:'My Training',icon:'book',module:'training-participant',roles:['participant'],group:'My Portal'}];

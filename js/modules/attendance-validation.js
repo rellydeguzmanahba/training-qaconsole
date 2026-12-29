@@ -16,28 +16,30 @@ const badge=x=>el('span',{class:'badge badge--'+tone(x)},x);
 export async function render(root,ctx){
  if(!['admin','trainer'].includes(ctx.role))return root.append(el('p',{},'TDO or administrator access required.'));
  const all=await ctx.sb.rpc('attendance_admin_sessions_v2');
- root.append(el('div',{class:'attendance-hero'},el('div',{},el('h3',{},'Attendance Validation'),el('p',{class:'muted small'},'Review employee time-in and time-out evidence, then verify attendance.')),el('a',{class:'btn',href:'#/attendance'},'Manage sessions')));
+ root.append(el('div',{class:'attendance-hero'},el('div',{},el('h3',{},'Attendance Validation'),el('p',{class:'muted small'},'Review participant time-in and time-out evidence, then verify attendance.')),el('a',{class:'btn',href:'#/attendance'},'Manage sessions')));
  if(all.error){root.append(el('section',{class:'card'},el('p',{class:'muted'},'Attendance validation is unavailable. Apply migration 021 in the Training & QA database, then refresh.'),el('button',{class:'btn',type:'button',onclick:()=>location.reload()},'Refresh')));return;}
  const sessions=all.data||[];
  if(!sessions.length){root.append(el('section',{class:'card'},'No training sessions yet.'));return;}
  const selection=el('select',{class:'input','aria-label':'Training session'},sessions.map(s=>el('option',{value:s.id},s.title+' · '+fmt(s.starts_at)+(s.archived_at?' · Archived':''))));
  selection.value=sessions.find(s=>s.id===ctx.params?.[0])?.id||sessions.find(s=>!s.archived_at&&Date.parse(s.ends_at)<=Date.now())?.id||sessions[0].id;
  const filter=el('select',{class:'input','aria-label':'Attendance status'},['All statuses','For validation','Timed in','Registered','Attended','Incomplete','Absent','Rejected'].map(x=>el('option',{value:x},x)));
- const search=el('input',{class:'input',type:'search',placeholder:'Find employee','aria-label':'Find employee'});
+ const search=el('input',{class:'input',type:'search',placeholder:'Find participant','aria-label':'Find participant'});
  const summary=el('div',{class:'attendance-validation-stats'});
  const details=el('div',{class:'stack'});
  const roster=el('div',{class:'stack'});
  let rows=[],session=null,version=0,loadedSession=null;
  const refresh=el('button',{class:'btn btn--primary',type:'button',onclick:()=>load()},'Refresh');
  root.append(el('section',{class:'card attendance-validation-controls'},el('label',{},'Training session',selection),
-   el('label',{},'Employee',search),el('label',{},'Status',filter),refresh),details,summary,roster);
+   el('label',{},'Participant',search),el('label',{},'Status',filter),refresh),details,summary,roster);
  async function load(){
   const ticket=++version;
   session=sessions.find(s=>s.id===selection.value);rows=[];loadedSession=null;
   refresh.disabled=true;summary.replaceChildren();roster.replaceChildren(el('p',{class:'muted'},'Loading attendance…'));
   details.replaceChildren(el('section',{class:'card'},el('h3',{},session.title),el('p',{class:'small muted'},fmt(session.starts_at)+' – '+fmt(session.ends_at)+' · PHT'),el('p',{class:'small muted'},session.venue||'Venue not specified'),el('p',{class:'small muted'},session.archived_at?'Archived — review is read-only.':Date.now()<Date.parse(session.ends_at)?'Final validation opens after '+fmt(session.ends_at)+'.':'Training ended. Review submitted evidence.')));
   try{
-   const {data,error}=await ctx.sb.rpc('attendance_review_queue_v2',{p_session_id:session.id});
+   let result=await ctx.sb.rpc('attendance_review_queue_v3',{p_session_id:session.id});
+   if(result.error?.code==='PGRST202'){result=await ctx.sb.rpc('attendance_review_queue_v2',{p_session_id:session.id});details.append(el('p',{class:'alert alert--error'},'Unlinked QR participants require migration 022.'));}
+   const {data,error}=result;
    if(ticket!==version)return;
    if(error)throw error;
    rows=data||[];loadedSession=session.id;draw();
@@ -51,9 +53,9 @@ export async function render(root,ctx){
   const counts=[['Assigned',rows.length],['For validation',statusRows.filter(x=>x.status==='For validation').length],['Verified attended',statusRows.filter(x=>x.status==='Attended').length],['Incomplete / absent',statusRows.filter(x=>['Incomplete','Absent'].includes(x.status)).length]];
   summary.replaceChildren(...counts.map(([label,n])=>el('div',{class:'card attendance-stat'},el('strong',{},String(n)),el('span',{},label))));
   const query=search.value.trim().toLowerCase(),f=filter.value;
-  const visible=statusRows.filter(x=>(f==='All statuses'||x.status===f)&&(!query||x.row.employee_name.toLowerCase().includes(query)));
-  roster.replaceChildren(el('p',{class:'small muted'},visible.length+' of '+rows.length+' employees'));
-  if(!visible.length)roster.append(el('section',{class:'card'},'No employees match this filter.'));
+  const visible=statusRows.filter(x=>(f==='All statuses'||x.status===f)&&(!query||[x.row.employee_name,x.row.participant_email].filter(Boolean).join(' ').toLowerCase().includes(query)));
+  roster.replaceChildren(el('p',{class:'small muted'},visible.length+' of '+rows.length+' participants'));
+  if(!visible.length)roster.append(el('section',{class:'card'},'No participants match this filter.'));
   for(const {row,status} of visible){
    const duration=row.time_in&&row.time_out?Math.floor((Date.parse(row.time_out)-Date.parse(row.time_in))/60000):null;
    const host=el('div',{class:'stack'});
@@ -62,7 +64,7 @@ export async function render(root,ctx){
     host.hidden=false;open.textContent='Hide photos';await photoReview(host,row,s);
    }},'Review photos');
    host.hidden=true;
-   roster.append(el('article',{class:'card attendance-review-card'},el('div',{class:'attendance-session-header'},el('h3',{},row.employee_name),badge(status)),el('div',{class:'attendance-review-times'},el('p',{},el('strong',{},'Time in'),el('span',{class:'small muted'},fmt(row.time_in))),el('p',{},el('strong',{},'Time out'),el('span',{class:'small muted'},fmt(row.time_out)))),duration!==null?el('p',{class:'small muted'},'Attendance duration: '+Math.floor(duration/60)+'h '+duration%60+'m'):null,row.reviewed_at?el('p',{class:'small muted'},'Reviewed '+fmt(row.reviewed_at)):null,row.review_note?el('p',{},'Review note: '+row.review_note):null,open,host));
+   roster.append(el('article',{class:'card attendance-review-card'},el('div',{class:'attendance-session-header'},el('h3',{},row.employee_name),badge(status)),row.participant_kind==='participant'?el('p',{class:'small muted'},'QR participant · '+(row.participant_email||'')):null,el('div',{class:'attendance-review-times'},el('p',{},el('strong',{},'Time in'),el('span',{class:'small muted'},fmt(row.time_in))),el('p',{},el('strong',{},'Time out'),el('span',{class:'small muted'},fmt(row.time_out)))),duration!==null?el('p',{class:'small muted'},'Attendance duration: '+Math.floor(duration/60)+'h '+duration%60+'m'):null,row.reviewed_at?el('p',{class:'small muted'},'Reviewed '+fmt(row.reviewed_at)):null,row.review_note?el('p',{},'Review note: '+row.review_note):null,open,host));
   }
  }
  async function photoReview(host,row,s){
@@ -93,7 +95,7 @@ export async function render(root,ctx){
    if(!approved&&!note)return ctx.toast('Enter a rejection reason.','error');
    approve.disabled=true;reject.disabled=true;
    try{
-    const {error}=await ctx.sb.rpc('attendance_review',{p_session_id:s.id,p_technician_id:row.technician_id,p_approved:approved,p_note:note||null});
+    const {error}=await ctx.sb.rpc(row.participant_kind==='participant'?'guest_attendance_review':'attendance_review',{p_session_id:s.id,p_technician_id:row.technician_id,p_approved:approved,p_note:note||null});
     if(error)throw error;
     ctx.toast(approved?'Verified as attended.':'Attendance rejected.','success');
     if(selection.value===s.id)await load();
@@ -104,3 +106,4 @@ export async function render(root,ctx){
  selection.addEventListener('change',load);search.addEventListener('input',draw);filter.addEventListener('change',draw);
  await load();
 }
+

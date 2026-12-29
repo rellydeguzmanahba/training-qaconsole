@@ -40,10 +40,13 @@ export function renderLogin(root, { onSubmit, onRegister }) {
   const pass = el('input', { id: 'password', class: 'input', type: 'password', autocomplete: 'current-password', required: true, maxlength: 128, placeholder: 'Enter your password' });
   const btn = el('button', { class: 'btn btn--primary login-submit', type: 'submit' }, 'Sign in');
   let registering=false;
+  const first=el('input',{id:'first-name',class:'input',autocomplete:'given-name',maxlength:80,placeholder:'First name'});
+  const last=el('input',{id:'last-name',class:'input',autocomplete:'family-name',maxlength:80,placeholder:'Last name (optional)'});
+  const nameFields=el('div',{class:'stack',hidden:true},el('div',{class:'field'},el('label',{for:'first-name'},'First name (required)'),first),el('div',{class:'field'},el('label',{for:'last-name'},'Last name (optional)'),last));
   const info=el('p',{class:'muted small',role:'status',hidden:true});
-  const switchMode=onRegister?el('button',{type:'button',class:'btn login-submit',onclick:()=>{registering=!registering;btn.textContent=registering?'Register employee account':'Sign in';pass.autocomplete=registering?'new-password':'current-password';switchMode.textContent=registering?'Back to sign in':'New employee? Register';err.hidden=true;info.hidden=true;}},'New employee? Register'):null;
+  const switchMode=onRegister?el('button',{type:'button',class:'btn login-submit',onclick:()=>{registering=!registering;nameFields.hidden=!registering;first.required=registering;btn.textContent=registering?'Register for training':'Sign in';pass.autocomplete=registering?'new-password':'current-password';switchMode.textContent=registering?'Back to sign in':'New participant? Register';err.hidden=true;info.hidden=true;}},'New participant? Register'):null;
   const form = el('form', { novalidate: true, class: 'login-form' },
-    err,
+    err,nameFields,
     el('div', { class: 'field' }, el('label', { for: 'email' }, 'Email address'), email),
     el('div', { class: 'field' }, el('label', { for: 'password' }, 'Password'), pass),
     btn,switchMode,info);
@@ -51,7 +54,7 @@ export function renderLogin(root, { onSubmit, onRegister }) {
     e.preventDefault(); err.hidden = true;
     if (!email.value.trim() || !pass.value) { err.textContent = 'Enter your email and password.'; err.hidden = false; return; }
     guarded(btn, async () => {
-      if(registering){if(pass.value.length<12){err.textContent='Choose a password of at least 12 characters.';err.hidden=false;return;}const result=await onRegister(email.value.trim(),pass.value);pass.value='';if(result.error){err.textContent=result.error;err.hidden=false;}else{info.textContent=result.message;info.hidden=false;switchMode.click();info.hidden=false;}return;}
+      if(registering){if(!first.value.trim()||first.value.trim().length>80){err.textContent='Enter your first name.';err.hidden=false;first.focus();return;}if(pass.value.length<12){err.textContent='Choose a password of at least 12 characters.';err.hidden=false;return;}const result=await onRegister(email.value.trim(),pass.value,first.value.trim(),last.value.trim());pass.value='';if(result.error){err.textContent=result.error;err.hidden=false;}else{info.textContent=result.message;info.hidden=false;switchMode.click();info.hidden=false;}return;}
       const msg = await onSubmit(email.value.trim(), pass.value);
       if (msg) { err.textContent = msg; err.hidden = false; pass.value = ''; pass.focus(); }
     });
@@ -68,7 +71,7 @@ export function renderLogin(root, { onSubmit, onRegister }) {
         el('h1', { class: 'login-heading' }, 'Welcome back'),
         el('p', { class: 'login-description' }, 'Sign in to your Training & QA workspace.'),
         form,
-        el('p', { class: 'login-help' }, 'Authorized personnel only. Contact your administrator if you need access.')
+        el('p', { class: 'login-help' }, onRegister?'Training participants may register with their name and verified email.':'Authorized personnel only. Contact your administrator if you need access.')
       )
     )
   ), intro);
@@ -90,3 +93,4 @@ export function renderNotice(root, { title, message, actions = [] }) {
     brand(), el('h2', {}, title), el('p', { class: 'muted', style: 'margin:8px 0 20px' }, message),
     el('div', { class: 'row' }, actions.map((a) => el('button', { class: `btn ${a.class || ''}`, type: 'button', onclick: a.onClick }, a.label)))));
 }
+

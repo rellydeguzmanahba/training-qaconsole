@@ -1,10 +1,10 @@
 import { APP } from './config.js';
 import { sb } from './supabase.js';
 import { getSession, signIn, signOut, fetchProfile } from './auth.js';
-import { renderLogin, renderNotice } from './ui/auth-screens.js?v=20261221registration1';
-import { initSidebar } from './ui/sidebar.js?v=20261221validation3';
+import { renderLogin, renderNotice } from './ui/auth-screens.js?v=20261229participant1';
+import { initSidebar } from './ui/sidebar.js?v=20261229participant1';
 import { icon } from './ui/icons.js';
-import { startRouter, stopRouter, navigate } from './router.js?v=20261221validation3';
+import { startRouter, stopRouter, navigate } from './router.js?v=20261229participant1';
 import { can } from './permissions.js';
 import { toast } from './ui/toast.js';
 import { confirmDialog, showModal } from './ui/dialog.js';
@@ -16,7 +16,7 @@ import { scannedToken } from './portal/training-registration.js';
 let pendingTrainingToken=scannedToken();
 
 const $ = (id) => document.getElementById(id);
-const ROLE_LABEL = { technician: 'Employee', admin: 'Admin', qa: 'QA', trainer: 'Trainer', supervisor: 'Supervisor', viewer: 'Viewer' };
+const ROLE_LABEL = { technician: 'Employee', admin: 'Admin', qa: 'QA', trainer: 'Trainer', supervisor: 'Supervisor', viewer: 'Viewer', participant: 'Training participant' };
 
 let clockTimer = null;
 function startClock() {
@@ -58,10 +58,10 @@ function showSignedOut() {
   void clearAllData();
   stopSession(); show('auth');
   if(pendingTrainingToken){const url=new URL(location.href);url.searchParams.set('attendance',pendingTrainingToken);history.replaceState(null,'',url.href);}
-  renderLogin($('auth-root'), { onSubmit: signIn, onRegister: pendingTrainingToken ? async(email,password)=>{
+  renderLogin($('auth-root'), { onSubmit: signIn, onRegister: pendingTrainingToken ? async(email,password,first,last)=>{
     const url=new URL(location.origin+location.pathname);url.searchParams.set('attendance',pendingTrainingToken);
-    const {error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:url.href}});
-    return error ? {error:'Registration could not be completed. Contact your administrator if registration is disabled.'} : {message:'Check your email to verify your account. An administrator must link it to your employee record before you can request training.'};
+    const {error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:url.href,data:{full_name:[first,last].filter(Boolean).join(' '),training_first_name:first,training_last_name:last}}});
+    return error ? {error:'Registration could not be completed. Contact your administrator if registration is disabled.'} : {message:'Check your email to verify your account. Open the verification link to go directly to training attendance. No employee link is required.'};
   }:null });
 }
 
@@ -80,8 +80,9 @@ function startSession(profile) {
     can: (action) => can(profile.role, action),
     toast, confirm: confirmDialog, showModal, navigate, friendlyError,
   };
-  initPwa(profile.role);
-  if(profile.role==='technician'&&pendingTrainingToken){const url=new URL(location.href);url.searchParams.delete('attendance');url.hash='/training?attendance='+pendingTrainingToken;history.replaceState(null,'',url.href);pendingTrainingToken=null;}
+  if(profile.role!=='participant')initPwa(profile.role);
+  if(['technician','participant'].includes(profile.role)&&pendingTrainingToken){const url=new URL(location.href);url.searchParams.delete('attendance');url.hash='/training?attendance='+pendingTrainingToken;history.replaceState(null,'',url.href);pendingTrainingToken=null;}
+  if(profile.role==='participant'&&!location.hash.startsWith('#/training'))history.replaceState(null,'',location.pathname+location.search+'#/training');
   startRouter(ctx);
 
   lastActive = Date.now();
@@ -113,6 +114,18 @@ async function apply(session) {
   }
 
   currentUserId = session.user.id;
+  if(profile?.role==='viewer'&&(!profile.active||pendingTrainingToken)){
+    const {data:eligible,error}=await sb.rpc('guest_training_eligible');
+    if(eligible===true&&!error){
+      const meta=session.user.user_metadata||{};
+      return startSession({...profile,role:'participant',trainingFirstName:meta.training_first_name,trainingLastName:meta.training_last_name});
+    }
+    if(pendingTrainingToken){
+      stopSession();show('auth');
+      renderNotice($('auth-root'),{title:'Training attendance not available',message:error?'Ask your TDO to apply database migration 022, then check again.':'Verify your email first, then scan the training QR again.',actions:[{label:'Check again',class:'btn--primary',onClick:()=>{currentUserId=null;apply(session);}},{label:'Sign out',onClick:()=>signOut()}]});
+      return;
+    }
+  }
   if (!profile || !profile.active) {
     stopSession(); show('auth');
     renderNotice($('auth-root'), {
@@ -141,4 +154,5 @@ sb.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_OUT') setTimeout(() => apply(null), 0);
   else if (event === 'SIGNED_IN') setTimeout(() => apply(session), 0);
 });
+
 

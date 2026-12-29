@@ -12,7 +12,7 @@ export async function attendanceCard(ctx,onlySession=null) {
      el('button',{class:'btn btn--sm',type:'button',onclick:()=>paint()},'Refresh')),body);
  async function paint(){
   body.replaceChildren(el('p',{class:'muted'},'Loading attendance…'));
-  const {data,error}=await ctx.sb.from('v_my_training_sessions').select('*').order('starts_at',{ascending:false}).limit(50);
+  const {data,error}=ctx.role==='participant'?await ctx.sb.rpc('guest_training_sessions'):await ctx.sb.from('v_my_training_sessions').select('*').order('starts_at',{ascending:false}).limit(50);
   if(error){body.replaceChildren(el('p',{class:'muted'},friendlyError(error)));return;}
   const rows=(data||[]).filter(r=>!onlySession||r.id===onlySession);
   body.replaceChildren();
@@ -25,7 +25,7 @@ export async function attendanceCard(ctx,onlySession=null) {
    }},'Open training');
    body.append(el('div',{class:'attendance-qr-entry'},input,open));
   }
-  if(!rows.length){body.append(el('p',{class:'muted'},'No training sessions assigned yet.'));return;}
+  if(!rows.length){body.append(el('p',{class:'muted'},ctx.role==='participant'?'Scan a training QR code to register for attendance.':'No training sessions assigned yet.'));return;}
   for(const r of rows){
    const migrated=Object.hasOwn(r,'has_time_out_photo');
    const status=migrated?r.attendance_status:'Update required';
@@ -59,7 +59,7 @@ export async function attendanceCard(ctx,onlySession=null) {
      const path=user.id+'/'+r.id+'/'+crypto.randomUUID()+'.'+ext;
      const {error:up}=await ctx.sb.storage.from('training-attendance').upload(path,chosen,{contentType:chosen.type,upsert:false});
      if(up)throw up;
-     const {error:e}=await ctx.sb.rpc('attendance_submit_photo',{p_session_id:r.id,p_evidence_path:path,p_step:step});
+     const {error:e}=await ctx.sb.rpc(ctx.role==='participant'?'guest_attendance_submit_photo':'attendance_submit_photo',{p_session_id:r.id,p_evidence_path:path,p_step:step});
      if(e)throw e;
      if(objectUrl)URL.revokeObjectURL(objectUrl);
      ctx.toast(step==='in'?'Time-in recorded. Submit a separate photo at time-out.':'Time-out recorded. Await TDO validation.','success');resetPortalCache();await paint();
@@ -79,3 +79,4 @@ export async function attendanceCard(ctx,onlySession=null) {
  }
  await paint();return card;
 }
+

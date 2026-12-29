@@ -1,6 +1,6 @@
-import { ROUTES, EMPLOYEE_ROUTES, DEFAULT_ROUTE } from './routes.js?v=20261221validation3';
+import { ROUTES, EMPLOYEE_ROUTES, PARTICIPANT_ROUTES, DEFAULT_ROUTE } from './routes.js?v=20261229participant1';
 import { el } from './utils/dom.js';
-import { setActive } from './ui/sidebar.js?v=20261221validation3';
+import { setActive } from './ui/sidebar.js?v=20261229participant1';
 import { emptyState, errorState, loadingState } from './ui/states.js';
 
 let token = 0;       // guards against stale async renders when the user navigates quickly
@@ -24,7 +24,7 @@ async function go(ctx) {
   const my = ++token;
   const view = document.getElementById('view');
   const { path, params } = parse();
-  const route = (ctx.role === 'technician' ? EMPLOYEE_ROUTES : ROUTES).find((r) => r.path === path);
+  const route = (ctx.role === 'participant' ? PARTICIPANT_ROUTES : ctx.role === 'technician' ? EMPLOYEE_ROUTES : ROUTES).find((r) => r.path === path);
 
   if (current?.destroy) { try { current.destroy(); } catch (e) { console.error(e); } }
   current = null;
@@ -48,7 +48,7 @@ async function go(ctx) {
   try {
     let mod;
     try {
-      mod = await import(['violations','offenses'].includes(route.module) ? `./modules/${route.module}.js?v=20261029o` : `./modules/${route.module}.js?v=20261221validation3`);
+      mod = await import(['violations','offenses'].includes(route.module) ? `./modules/${route.module}.js?v=20261029o` : `./modules/${route.module}.js?v=20261229participant1`);
     } catch (e) {
       console.error(`Module "${route.module}" failed to load`, e);
       if (my === token) view.replaceChildren(notice(route.title, `This module is not available yet (planned for Phase ${route.phase}).`));
@@ -84,4 +84,5 @@ export function stopRouter() {
   if (current?.destroy) { try { current.destroy(); } catch { /* ignore */ } }
   current = null;
 }
+
 
