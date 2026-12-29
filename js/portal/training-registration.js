@@ -1,6 +1,6 @@
 import { el } from '../utils/dom.js';
 import { friendlyError } from '../utils/errors.js';
-import { attendanceCard } from './attendance.js?v=20261221attendance2';
+import { attendanceCard } from './attendance.js?v=20261229bypass1';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function scannedToken(){
  const t=new URLSearchParams(location.hash.split('?')[1]||'').get('attendance')||new URLSearchParams(location.search).get('attendance');
@@ -25,7 +25,7 @@ export async function renderRegistration(root,ctx){
      req.disabled=true;try{const {error}=await ctx.sb.rpc('training_registration_request',{p_token:token});if(error)throw error; ctx.toast('Request submitted to TDO.','success');await draw();}catch(e){ctx.toast(friendlyError(e),'error');req.disabled=false;}
     }},'Request to join training');section.append(req);
    }else if(r.status==='pending'){section.append(el('p',{class:'muted'},'Wait for the TDO to approve your request. Refresh requests to check for a response. No attendance has been recorded.'));}
-   else if(r.status==='not_requested')section.append(el('p',{class:'muted'},'Registration is closed.'));
+   else if(r.status==='not_requested')section.append(el('p',{class:'muted'},'Registration is closed. Ask your TDO to open a temporary bypass if needed.'));
    if(r.assigned) section.append(await attendanceCard(ctx,r.id));
   }else if(!token){host.append(el('p',{class:'muted'},'Scan a training QR code to request a place.'),await attendanceCard(ctx));}
   const previous=(Array.isArray(mine.data)?mine.data:[]).filter(x=>x.id!==r?.id);

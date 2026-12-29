@@ -7,15 +7,16 @@ export function reviewStatus(r,s,now=Date.now()){
  if(r.verification_status==='rejected')return 'Rejected';
  if(r.verification_status==='approved'&&both(r))return 'Attended';
  if(r.time_out)return both(r)?'For validation':'Incomplete';
- if(r.time_in)return now>Date.parse(s.ends_at)+4*3600000?'Incomplete':'Timed in';
- return now>Date.parse(s.ends_at)?'Absent':'Registered';
+ const bypass=Date.parse(s.attendance_override_until)>now;
+ if(r.time_in)return !bypass&&now>Date.parse(s.ends_at)+4*3600000?'Incomplete':'Timed in';
+ return !bypass&&now>Date.parse(s.ends_at)?'Absent':'Registered';
 }
 const tone=x=>x==='Attended'?'green':['Rejected','Incomplete','Absent'].includes(x)?'red':x==='For validation'?'amber':'blue';
 const badge=x=>el('span',{class:'badge badge--'+tone(x)},x);
 
 export async function render(root,ctx){
  if(!['admin','trainer'].includes(ctx.role))return root.append(el('p',{},'TDO or administrator access required.'));
- const all=await ctx.sb.rpc('attendance_admin_sessions_v2');
+ const all=await ctx.sb.rpc('attendance_admin_sessions_v3').then(r=>r.error?.code==='PGRST202'?ctx.sb.rpc('attendance_admin_sessions_v2'):r);
  root.append(el('div',{class:'attendance-hero'},el('div',{},el('h3',{},'Attendance Validation'),el('p',{class:'muted small'},'Review participant time-in and time-out evidence, then verify attendance.')),el('a',{class:'btn',href:'#/attendance'},'Manage sessions')));
  if(all.error){root.append(el('section',{class:'card'},el('p',{class:'muted'},'Attendance validation is unavailable. Apply migration 021 in the Training & QA database, then refresh.'),el('button',{class:'btn',type:'button',onclick:()=>location.reload()},'Refresh')));return;}
  const sessions=all.data||[];
@@ -37,7 +38,8 @@ export async function render(root,ctx){
   refresh.disabled=true;summary.replaceChildren();roster.replaceChildren(el('p',{class:'muted'},'Loading attendance…'));
   details.replaceChildren(el('section',{class:'card'},el('h3',{},session.title),el('p',{class:'small muted'},fmt(session.starts_at)+' – '+fmt(session.ends_at)+' · PHT'),el('p',{class:'small muted'},session.venue||'Venue not specified'),el('p',{class:'small muted'},session.archived_at?'Archived — review is read-only.':Date.now()<Date.parse(session.ends_at)?'Final validation opens after '+fmt(session.ends_at)+'.':'Training ended. Review submitted evidence.')));
   try{
-   let result=await ctx.sb.rpc('attendance_review_queue_v3',{p_session_id:session.id});
+   let result=await ctx.sb.rpc('attendance_review_queue_v4',{p_session_id:session.id});
+   if(result.error?.code==='PGRST202')result=await ctx.sb.rpc('attendance_review_queue_v3',{p_session_id:session.id});
    if(result.error?.code==='PGRST202'){result=await ctx.sb.rpc('attendance_review_queue_v2',{p_session_id:session.id});details.append(el('p',{class:'alert alert--error'},'Unlinked QR participants require migration 022.'));}
    const {data,error}=result;
    if(ticket!==version)return;
@@ -64,7 +66,7 @@ export async function render(root,ctx){
     host.hidden=false;open.textContent='Hide photos';await photoReview(host,row,s);
    }},'Review photos');
    host.hidden=true;
-   roster.append(el('article',{class:'card attendance-review-card'},el('div',{class:'attendance-session-header'},el('h3',{},row.employee_name),badge(status)),row.participant_kind==='participant'?el('p',{class:'small muted'},'QR participant · '+(row.participant_email||'')):null,el('div',{class:'attendance-review-times'},el('p',{},el('strong',{},'Time in'),el('span',{class:'small muted'},fmt(row.time_in))),el('p',{},el('strong',{},'Time out'),el('span',{class:'small muted'},fmt(row.time_out)))),duration!==null?el('p',{class:'small muted'},'Attendance duration: '+Math.floor(duration/60)+'h '+duration%60+'m'):null,row.reviewed_at?el('p',{class:'small muted'},'Reviewed '+fmt(row.reviewed_at)):null,row.review_note?el('p',{},'Review note: '+row.review_note):null,open,host));
+   roster.append(el('article',{class:'card attendance-review-card'},el('div',{class:'attendance-session-header'},el('h3',{},row.employee_name),badge(status)),row.participant_kind==='participant'?el('p',{class:'small muted'},'QR participant · '+(row.participant_email||'')):null,row.temporary_bypass?el('p',{class:'badge badge--amber'},'Recorded outside normal timing · TDO bypass'):null,el('div',{class:'attendance-review-times'},el('p',{},el('strong',{},'Time in'),el('span',{class:'small muted'},fmt(row.time_in))),el('p',{},el('strong',{},'Time out'),el('span',{class:'small muted'},fmt(row.time_out)))),duration!==null?el('p',{class:'small muted'},'Attendance duration: '+Math.floor(duration/60)+'h '+duration%60+'m'):null,row.reviewed_at?el('p',{class:'small muted'},'Reviewed '+fmt(row.reviewed_at)):null,row.review_note?el('p',{},'Review note: '+row.review_note):null,open,host));
   }
  }
  async function photoReview(host,row,s){

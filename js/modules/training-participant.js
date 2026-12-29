@@ -1,7 +1,7 @@
 import { el } from '../utils/dom.js';
 import { friendlyError } from '../utils/errors.js';
 import { scannedToken } from '../portal/training-registration.js';
-import { attendanceCard } from '../portal/attendance.js?v=20261229participant1';
+import { attendanceCard } from '../portal/attendance.js?v=20261229bypass1';
 const fmt=v=>new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(v));
 export async function render(root,ctx){
  const token=scannedToken();
@@ -14,7 +14,7 @@ export async function render(root,ctx){
  const panel=el('div',{class:'stack'});host.append(panel);
  const showAttendance=async(id)=>{panel.replaceChildren(el('p',{class:'badge badge--green'},'Registered — attendance enabled'),await attendanceCard(ctx,id));};
  if(r.assigned){await showAttendance(r.id);return;}
- if(!r.open){panel.append(el('p',{class:'muted'},'Registration has closed. Contact your TDO.'));return;}
+ if(!r.open){panel.append(el('p',{class:'muted'},'Registration has closed. Your TDO can open a temporary bypass for this session.'),el('button',{class:'btn btn--primary',type:'button',onclick:()=>location.reload()},'Check again'));return;}
  const first=el('input',{class:'input',id:'participant-first',autocomplete:'given-name',maxlength:80,required:true});
  const last=el('input',{class:'input',id:'participant-last',autocomplete:'family-name',maxlength:80});
  first.value=String(ctx.profile.trainingFirstName||'').slice(0,80);last.value=String(ctx.profile.trainingLastName||'').slice(0,80);

@@ -6,7 +6,7 @@ import { requestTrainingMagicLink } from './auth-magic.js?v=20261229magic1';
 import { setTrainingPassword } from './auth-password-setup.js?v=20261229password1';
 import { initSidebar } from './ui/sidebar.js?v=20261229participant1';
 import { icon } from './ui/icons.js';
-import { startRouter, stopRouter, navigate } from './router.js?v=20261229participant1';
+import { startRouter, stopRouter, navigate } from './router.js?v=20261229bypass1';
 import { can } from './permissions.js';
 import { toast } from './ui/toast.js';
 import { confirmDialog, showModal } from './ui/dialog.js';

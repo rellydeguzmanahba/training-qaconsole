@@ -20,7 +20,7 @@ export async function renderAttendanceAdmin(root,ctx) {
  let showArchived=false;
  async function draw(){
   const [sessions,types,techs]=await Promise.all([
-   ctx.sb.rpc('attendance_admin_sessions_v2').then(r=>r.error?ctx.sb.rpc('attendance_admin_sessions'):r),
+   ctx.sb.rpc('attendance_admin_sessions_v3').then(r=>r.error?.code==='PGRST202'?ctx.sb.rpc('attendance_admin_sessions_v2').then(x=>x.error?.code==='PGRST202'?ctx.sb.rpc('attendance_admin_sessions'):x):r),
    ctx.sb.from('training_types').select('id,name').eq('active',true).order('name'),
    ctx.sb.from('technicians').select('id,first_name,surname').order('surname').limit(1000)
   ]);
@@ -83,6 +83,27 @@ export async function renderAttendanceAdmin(root,ctx) {
    const reviewLink=el('a',{class:'btn btn--sm',href:'#/attendance-validation/'+s.id},'Attendance Validation');
    const actions=el('div',{class:'attendance-manage-actions'});
    const editor=el('div',{class:'attendance-form-grid'});
+   const bypassSupported=Object.hasOwn(s,'attendance_override_until');
+   const bypassActive=Date.parse(s.attendance_override_until)>Date.now();
+   const bypassPanel=el('div',{class:'stack',hidden:true});
+   if(!s.archived_at&&bypassSupported){
+     const duration=el('select',{class:'input','aria-label':'Bypass duration'},[15,30,60,120].map(n=>el('option',{value:n},n+' minutes')));duration.value='60';
+     const reason=el('input',{class:'input',placeholder:'e.g. Previous QR registration test failed',maxlength:240,'aria-label':'Reason for bypass'});
+     const activate=el('button',{class:'btn btn--primary',type:'button',onclick:async()=>{
+       if(!reason.value.trim())return ctx.toast('Enter the reason for reopening this session.','error');
+       activate.disabled=true;
+       try{const {error}=await ctx.sb.rpc('attendance_set_temporary_bypass',{p_session_id:s.id,p_minutes:Number(duration.value),p_reason:reason.value.trim()});
+       if(error)throw error;ctx.toast('Temporary bypass opened. Participants may rescan the same QR.','success');await draw();}
+       catch(e){ctx.toast(friendlyError(e),'error');activate.disabled=false;}
+     }},bypassActive?'Renew bypass':'Open bypass');
+     bypassPanel.append(el('p',{class:'small muted'},'Reopen registration and both photo attendance steps for this session only. Actual timestamps, original schedule and final TDO validation remain unchanged.'),el('label',{},'Duration',duration),el('label',{},'Reason',reason),activate);
+     actions.append(el('button',{class:'btn btn--sm',type:'button',onclick:()=>{bypassPanel.hidden=!bypassPanel.hidden;}},'Temporary bypass'));
+     if(bypassActive)actions.append(el('button',{class:'btn btn--sm',type:'button',onclick:async()=>{
+       const {error}=await ctx.sb.rpc('attendance_set_temporary_bypass',{p_session_id:s.id,p_minutes:0,p_reason:'Closed manually by TDO'});
+       if(error)return ctx.toast(friendlyError(error),'error');ctx.toast('Bypass closed. Normal timing rules restored.','success');await draw();
+     }},'Close bypass'));
+   }else if(!s.archived_at)actions.append(el('span',{class:'small muted'},'Temporary bypass requires migration 024.'));
+
    const editType=el('select',{class:'input','aria-label':'Edit training type'},(types.data||[]).map(t=>el('option',{value:t.id},t.name)));
    editType.value=String(s.training_type_id||'');
    const editTitle=el('input',{class:'input',value:s.title,'aria-label':'Edit title'});
@@ -123,7 +144,7 @@ export async function renderAttendanceAdmin(root,ctx) {
    body.append(el('section',{class:'card portal-card attendance-session-card'},el('h3',{},s.title),
     el('p',{class:'small muted'},dateLocal(s.starts_at)+' – '+dateLocal(s.ends_at)+' · '+(s.venue||'No venue')),
     el('div',{class:'attendance-counts'},el('p',{class:'small'},s.checked_in+' checked in / '+s.participants+' assigned'),verified),
-    actions,editor,el('div',{class:'row'},employee,assign,qrButton,copy,requestButton,reviewLink),qrHost,requestHost));
+    bypassActive?el('p',{class:'badge badge--amber'},'Temporary bypass open until '+dateLocal(s.attendance_override_until)+' · PHT'):null,actions,editor,bypassPanel,el('div',{class:'row'},employee,assign,qrButton,copy,requestButton,reviewLink),qrHost,requestHost));
   }
   if(!(sessions.data||[]).some(x=>showArchived?!!x.archived_at:!x.archived_at))body.append(el('div',{class:'card portal-card'},showArchived?'No archived sessions.':'No active sessions. Click + New Training Session to get started.'));
  }

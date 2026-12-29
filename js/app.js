@@ -45,6 +45,6 @@ function showBootFailure(error) {
   boot.append(box);
 }
 
-import('./main.js?v=20261229password1').catch(showBootFailure);
+import('./main.js?v=20261229bypass1').catch(showBootFailure);
 
 
