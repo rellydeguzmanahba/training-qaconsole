@@ -301,9 +301,17 @@ export function renderExamGenerator(root, ctx) {
  async function take(){
   panel.replaceChildren();
   const assigned=await rows('exam_assignments',t=>t.select('exam_id,exams(id,title,question_count,duration_minutes,active)').eq('user_id',ctx.profile.user_id).limit(100));
+  const {data:languageChoices,error:choiceError}=await sb.rpc('training_exam_language_choices');
+  if(choiceError&&choiceError.code!=='PGRST202')throw choiceError;
+  const groups=languageChoices||[];
   for(const x of assigned){
    const e=x.exams;if(!e?.active)continue;
-   panel.append(el('div',{class:'card stack'},el('strong',{},e.title),el('p',{class:'muted small'},e.question_count+' questions · '+e.duration_minutes+' minutes'),btn('Start / Resume',async()=>{
+   const pairs=groups.filter(g=>[g.primary_exam_id,g.alternative_exam_id].includes(e.id));
+   if(pairs.some(g=>g.chosen_exam_id&&g.chosen_exam_id!==e.id))continue;
+   const choice=pairs.find(g=>!g.chosen_exam_id);
+   const paired=pairs[0];
+   panel.append(el('div',{class:'card stack'},el('strong',{},e.title),el('p',{class:'muted small'},e.question_count+' questions · '+e.duration_minutes+' minutes'),paired?el('p',{class:'muted small'},paired.session_title+' · '+(choice?'Choose one language only.':'Your selected examination language is locked.')):null,btn(choice?'Choose & start':'Start / Resume',async()=>{
+    if(choice&&!confirm('Start "'+e.title+'"? Once you start, you cannot switch to the other language version.'))return;
     try{
      const {data,error}=await sb.rpc('exam_start',{p_exam_id:e.id});if(error)throw error;
      const answers={},area=el('div',{class:'stack'}),deadline=new Date(data.deadline).getTime();

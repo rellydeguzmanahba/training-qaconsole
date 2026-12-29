@@ -80,8 +80,22 @@ export async function render(root,ctx){
    if(info.exam_id&&!available.some(e=>e.id===info.exam_id))options.push(el('option',{value:info.exam_id,disabled:true},(info.exam_title||'Linked examination')+' (inactive)'));
    const choose=el('select',{class:'input','aria-label':'Session examination'},options);
    choose.value=info.exam_id||'';
-   choose.disabled=Boolean(info.enabled||s.archived_at);
+   choose.disabled=Boolean(info.enabled||info.alternative_exam_id||s.archived_at);
    const activeChoice=()=>available.find(e=>e.id===choose.value);
+   const alternative=el('select',{class:'input','aria-label':'Alternative examination language'},[el('option',{value:''},'Choose another active examination'),...available.filter(e=>e.id!==info.exam_id).map(e=>el('option',{value:e.id},e.title+' · '+e.question_count+' questions'))]);
+   const addAlternative=el('button',{class:'btn btn--primary',type:'button',disabled:true},'Enable language choice');
+   alternative.addEventListener('change',()=>{addAlternative.disabled=!alternative.value;});
+   addAlternative.onclick=async()=>{
+    if(!current()||s.archived_at||!alternative.value)return;
+    if(!confirm('Offer both examination versions? Once a participant starts either version, the other language will be locked. This configuration cannot be changed for this session.'))return;
+    addAlternative.disabled=true;alternative.disabled=true;
+    try{
+     const {data,error}=await ctx.sb.rpc('training_session_exam_set_alternative',{p_session_id:s.id,p_exam_id:alternative.value});
+     if(error)throw error;
+     ctx.toast('Language choice enabled. '+(data?.new_assignments??0)+' new assignment(s).','success');
+     if(current())await loadExam(s,ticket);
+    }catch(e){ctx.toast(friendlyError(e),'error');if(current()){alternative.disabled=false;addAlternative.disabled=!alternative.value;}}
+   };
    const action=el('button',{class:'btn btn--primary',type:'button'},info.enabled?'Sync assignments':'Assign exam automatically');
    const stop=el('button',{class:'btn',type:'button'},'Stop auto-assignment');
    const updateButtons=()=>{action.disabled=Boolean(s.archived_at||!activeChoice());stop.disabled=Boolean(s.archived_at||!info.enabled);};
@@ -99,7 +113,7 @@ export async function render(root,ctx){
      if(error)throw error;
      ctx.toast(enabled?'Examination linked. '+(data?.new_assignments??0)+' new assignment(s).':'Automatic assignment stopped.','success');
      if(current())await loadExam(s,ticket);
-    }catch(e){ctx.toast(friendlyError(e),'error');if(current()){choose.disabled=Boolean(info.enabled||s.archived_at);updateButtons();}}
+    }catch(e){ctx.toast(friendlyError(e),'error');if(current()){choose.disabled=Boolean(info.enabled||info.alternative_exam_id||s.archived_at);updateButtons();}}
    }
    action.onclick=()=>apply(true);stop.onclick=()=>apply(false);
    const count=(label,value)=>el('div',{class:'attendance-stat'},el('strong',{},String(value??0)),el('span',{},label));
@@ -110,6 +124,7 @@ export async function render(root,ctx){
     Number(info.timed_in_count)>Number(info.eligible_count)?el('p',{class:'small muted'},'Some time-in entries do not have a distinct eligible account yet. Sync after account setup.'):null,
     el('label',{},'Examination',choose),
     el('div',{class:'attendance-row-actions'},action,info.enabled?stop:null),
+    info.alternative_exam_id?el('div',{class:'card stack'},el('h4',{},'Language choice enabled'),el('p',{},info.exam_title+' / '+info.alternative_exam_title),el('p',{class:'small muted'},'Participants complete only one version. Starting one locks the other. '+(info.alternative_assigned_count??0)+' eligible accounts have the alternative assignment.'),!info.alternative_exam_active?el('p',{class:'small muted'},'Alternative examination is currently inactive.'):null):info.enabled&&!s.archived_at?el('div',{class:'stack'},el('label',{},'Optional alternative language examination',alternative),addAlternative,el('p',{class:'small muted'},'Both versions will be offered; starting either locks the other.')):null,
     !available.length?el('p',{class:'small muted'},'Activate an examination in Examination Management first.'):null,
     s.archived_at?el('p',{class:'small muted'},'Archived session — examination settings are read-only.'):null,
     el('p',{class:'small muted'},'Stopping auto-assignment or removing attendance does not revoke exams already assigned.')
