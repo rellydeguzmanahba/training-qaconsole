@@ -3,7 +3,7 @@ import { guarded } from '../utils/submit.js';
 
 const brand = () => el('span', { class: 'brand-mark', 'aria-hidden': 'true' }, 'A');
 
-function logoScene() {
+function logoScene(compact=false) {
   const stage = el('div', { class: 'login-logo-stage' });
   const canvas = el('canvas', { class: 'login-three-canvas', 'aria-hidden': 'true' });
   const fallback = el('img', { src: 'assets/images/ahba-training-qa-official.png', alt: 'AHBA Development — Training & QA', class: 'login-logo-fallback-image', draggable: 'false', hidden: true });
@@ -15,7 +15,7 @@ function logoScene() {
   });
   stage.append(canvas, fallback, subtitle);
   const showFallback = () => { canvas.hidden = true; subtitle.hidden = true; fallback.hidden = false; };
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (compact || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     showFallback();
   } else {
     const load = () => import('../login/corporate-3d.js').then(({ startCorporateLogo }) => {
@@ -77,11 +77,12 @@ export function renderLogin(root, { onSubmit, onRegister }) {
       if(msg){err.textContent=msg;err.hidden=false;pass.value='';pass.focus();}
     });
   });
-  const scene = logoScene();
+  const compact=Boolean(onRegister)&&window.matchMedia('(max-width: 800px)').matches;
+  const scene = logoScene(compact);
   const visual = el('div', { class: 'login-visual' }, el('p', { class: 'login-visual-note' }, 'Training • Quality Assurance • Continuous Improvement'));
   const intro = el('div', { class: 'login-intro', role: 'presentation' }, scene);
   // The intro is decorative: never delay access to the form beyond the short reveal.
-  root.replaceChildren(el('section', { class: 'login-shell' },
+  root.replaceChildren(el('section', { class: 'login-shell'+(compact?' login-shell--compact':'') },
     visual,
     el('div', { class: 'login-panel' },
       el('div', { class: 'login-panel-inner' },
@@ -98,9 +99,9 @@ export function renderLogin(root, { onSubmit, onRegister }) {
     visual.prepend(scene);
     intro.remove();
     root.querySelector('.login-shell')?.classList.add('login-ready');
-    (registering?first:email).focus();
+    if(!compact)(registering?first:email).focus();
   };
-  if (reduced) finish();
+  if (reduced||compact) finish();
   else window.setTimeout(finish, 2900);
 }
 

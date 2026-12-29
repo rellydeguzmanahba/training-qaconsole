@@ -1,6 +1,6 @@
 import { el } from '../utils/dom.js';
 import { friendlyError } from '../utils/errors.js';
-import { attendanceCard } from './attendance.js?v=20261229bypass1';
+import { attendanceCard } from './attendance.js?v=20261229mobile1';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function scannedToken(){
  const t=new URLSearchParams(location.hash.split('?')[1]||'').get('attendance')||new URLSearchParams(location.search).get('attendance');

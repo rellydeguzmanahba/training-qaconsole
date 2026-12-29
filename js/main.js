@@ -1,12 +1,12 @@
 import { APP } from './config.js';
 import { sb } from './supabase.js';
 import { getSession, signIn, signOut, fetchProfile } from './auth.js';
-import { renderLogin, renderNotice, renderPasswordSetup } from './ui/auth-screens.js?v=20261229password1';
+import { renderLogin, renderNotice, renderPasswordSetup } from './ui/auth-screens.js?v=20261229mobile1';
 import { requestTrainingMagicLink } from './auth-magic.js?v=20261229magic1';
 import { setTrainingPassword } from './auth-password-setup.js?v=20261229password1';
 import { initSidebar } from './ui/sidebar.js?v=20261229participant1';
 import { icon } from './ui/icons.js';
-import { startRouter, stopRouter, navigate } from './router.js?v=20261229bypass1';
+import { startRouter, stopRouter, navigate } from './router.js?v=20261229mobile1';
 import { can } from './permissions.js';
 import { toast } from './ui/toast.js';
 import { confirmDialog, showModal } from './ui/dialog.js';

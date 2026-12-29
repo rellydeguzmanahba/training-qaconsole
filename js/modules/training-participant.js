@@ -1,7 +1,7 @@
 import { el } from '../utils/dom.js';
 import { friendlyError } from '../utils/errors.js';
 import { scannedToken } from '../portal/training-registration.js';
-import { attendanceCard } from '../portal/attendance.js?v=20261229bypass1';
+import { attendanceCard } from '../portal/attendance.js?v=20261229mobile1';
 const fmt=v=>new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(v));
 export async function render(root,ctx){
  const token=scannedToken();
@@ -12,7 +12,7 @@ export async function render(root,ctx){
  const r=result.data;
  host.replaceChildren(el('h3',{},r.title),el('p',{class:'small muted'},fmt(r.starts_at)+' – '+fmt(r.ends_at)+' · '+(r.venue||'Venue to be announced')));
  const panel=el('div',{class:'stack'});host.append(panel);
- const showAttendance=async(id)=>{panel.replaceChildren(el('p',{class:'badge badge--green'},'Registered — attendance enabled'),await attendanceCard(ctx,id));};
+ const showAttendance=async(id)=>{panel.replaceChildren(el('p',{class:r.removed?'badge badge--red':'badge badge--green'},r.removed?'Attendance removed — contact your TDO':'Registered — attendance enabled'),await attendanceCard(ctx,id));};
  if(r.assigned){await showAttendance(r.id);return;}
  if(!r.open){panel.append(el('p',{class:'muted'},'Registration has closed. Your TDO can open a temporary bypass for this session.'),el('button',{class:'btn btn--primary',type:'button',onclick:()=>location.reload()},'Check again'));return;}
  const first=el('input',{class:'input',id:'participant-first',autocomplete:'given-name',maxlength:80,required:true});

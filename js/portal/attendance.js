@@ -4,7 +4,7 @@ import { resetPortalCache } from './data.js';
 const fmt=v=>v?new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(v)):'Not recorded';
 const validToken=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const mime=['image/jpeg','image/png','image/webp'];
-const tone=s=>s==='Attended'?'green':['Rejected','Incomplete','Absent'].includes(s)?'red':s==='For validation'?'amber':'blue';
+const tone=s=>s==='Attended'?'green':['Rejected','Incomplete','Absent','Removed'].includes(s)?'red':s==='For validation'?'amber':'blue';
 export async function attendanceCard(ctx,onlySession=null) {
  const body=el('div',{class:'stack'});
  const card=el('section',{class:'card portal-card attendance-mobile',id:'my-attendance'},
@@ -30,13 +30,13 @@ export async function attendanceCard(ctx,onlySession=null) {
    const migrated=Object.hasOwn(r,'has_time_out_photo');
    const status=migrated?r.attendance_status:'Update required';
    const step=r.time_in?'out':'in';
-   const locked=!!r.time_out||!migrated;
+   const locked=!!r.time_out||!!r.removed_at||!migrated;
    const now=Date.now();
    const opens=Date.parse(r.checkin_opens_at),closes=Date.parse(r.checkin_closes_at),ends=Date.parse(r.ends_at);
    const bypassActive=Date.parse(r.attendance_override_until)>now;
    const windowOpen=bypassActive||(step==='in'?now>=opens&&now<=closes:now<=ends+4*3600000);
    const photoInfo=(label,time,photo)=>el('div',{class:'attendance-milestone'},el('span',{class:'attendance-step-indicator '+(time?'is-done':'')},time?'✓':label==='Time in'?'1':'2'),el('div',{},el('strong',{},label),el('span',{class:'small muted'},fmt(time)),time?el('span',{class:'small '+(photo?'attendance-good':'muted')},photo?'Photo received':'Photo missing'):null));
-   const third=el('div',{class:'attendance-milestone'},el('span',{class:'attendance-step-indicator '+(status==='Attended'?'is-done':'')},status==='Attended'?'✓':'3'),el('div',{},el('strong',{},'TDO validation'),el('span',{class:'small muted'},status==='Attended'?'Verified attendance':status==='Rejected'?'Rejected':r.time_out?'Submitted — awaiting TDO validation after training':'Waiting for time-in and time-out')));
+   const third=el('div',{class:'attendance-milestone'},el('span',{class:'attendance-step-indicator '+(status==='Attended'?'is-done':'')},status==='Attended'?'✓':'3'),el('div',{},el('strong',{},'TDO validation'),el('span',{class:'small muted'},status==='Attended'?'Verified attendance':status==='Removed'?'Removed by TDO':status==='Rejected'?'Rejected':r.time_out?'Submitted — awaiting TDO validation after training':'Waiting for time-in and time-out')));
    const section=el('article',{class:'attendance-mobile-session'},el('div',{class:'attendance-session-header'},el('h4',{},r.title),el('span',{class:'badge badge--'+tone(status)},status)),el('p',{class:'small muted'},fmt(r.starts_at)+' – '+fmt(r.ends_at)+' · PHT'),r.venue?el('p',{class:'small muted'},r.venue):null,
     bypassActive?el('p',{class:'badge badge--amber'},'Temporary attendance window open until '+fmt(r.attendance_override_until)+' · PHT'):null,
     r.time_in_override||r.time_out_override?el('p',{class:'small muted'},'Attendance recorded using a temporary timing bypass.'):null,
@@ -44,6 +44,7 @@ export async function attendanceCard(ctx,onlySession=null) {
     r.review_note?el('p',{class:'small'},'TDO note: '+r.review_note):null);
    body.append(section);
    if(!migrated){section.append(el('p',{class:'muted'},'Attendance update required. Ask the administrator to apply migration 021.'));continue;}
+   if(r.removed_at){section.append(el('p',{class:'small muted'},'This attendance entry was removed. Contact your TDO to restore it if needed.'));continue;}
    if(locked)continue;
    if(!windowOpen){section.append(el('p',{class:'small muted'},step==='in'&&now<opens?'Time-in opens '+fmt(r.checkin_opens_at)+'.':'Attendance window has closed. Contact your TDO.'));continue;}
    const label=step==='in'?'Time In':'Time Out';

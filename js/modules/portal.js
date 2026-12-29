@@ -9,7 +9,7 @@ import { fmtDate, todayISO } from '../utils/dates.js';
 import { APP } from '../config.js';
 import { monitoringView, buildNotices, ordinal } from '../portal/model.js';
 import { getPortal } from '../portal/data.js';
-import { attendanceCard } from '../portal/attendance.js?v=20261229bypass1';
+import { attendanceCard } from '../portal/attendance.js?v=20261229mobile1';
 import { syncBanner, deviceCard } from '../portal/chrome.js';
 
 // Technician portal. Every read goes through the whitelisted v_my_* views / my_*() functions (migration 010b):
@@ -27,7 +27,7 @@ export async function render(root, ctx) {
   ensureCss('css/portal.css');
   const tab = ctx.route.path;
   if (tab !== 'dashboard') {
-    const { renderTab } = await import('../portal/tabs.js?v=20261229bypass1');
+    const { renderTab } = await import('../portal/tabs.js?v=20261229mobile1');
     await renderTab(tab, root, ctx);
     return;
   }
