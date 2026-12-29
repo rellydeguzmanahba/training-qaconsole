@@ -1,9 +1,9 @@
 import { APP } from './config.js';
 import { sb } from './supabase.js';
 import { getSession, signIn, signOut, fetchProfile } from './auth.js';
-import { renderLogin, renderNotice, renderPasswordSetup } from './ui/auth-screens.js?v=20261229phone2';
-import { requestTrainingMagicLink } from './auth-magic.js?v=20261229photo1';
-import { setTrainingPassword } from './auth-password-setup.js?v=20261229password1';
+import { renderLogin, renderNotice, renderPasswordSetup } from './ui/auth-screens.js?v=20261229otp1';
+import { requestTrainingOtp, verifyTrainingOtp } from './auth-magic.js?v=20261229otp1';
+import { setTrainingPassword } from './auth-password-setup.js?v=20261229otp1';
 import { initSidebar } from './ui/sidebar.js?v=20261229access1';
 import { icon } from './ui/icons.js';
 import { startRouter, stopRouter, navigate } from './router.js?v=20261229phone2';
@@ -60,7 +60,7 @@ function showSignedOut() {
   void clearAllData();
   stopSession(); show('auth');
   if(pendingTrainingToken){const url=new URL(location.href);url.searchParams.set('attendance',pendingTrainingToken);history.replaceState(null,'',url.href);}
-  renderLogin($('auth-root'), { onSubmit: signIn, onRegister: pendingTrainingToken ? (email,first,last)=>requestTrainingMagicLink(sb,pendingTrainingToken,email,first,last,location.href):null });
+  renderLogin($('auth-root'), { onSubmit: signIn, onRegister: pendingTrainingToken ? (email,first,last)=>requestTrainingOtp(sb,pendingTrainingToken,email,first,last,location.href):null, onVerify:(email,code)=>verifyTrainingOtp(sb,email,code) });
 }
 
 function startSession(profile) {

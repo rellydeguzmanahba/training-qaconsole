@@ -4,7 +4,7 @@ export async function setTrainingPassword(sb, userId, password, confirmation) {
  if(password!==confirmation) return {error:'The passwords do not match.'};
  try {
   const session=await sb.auth.getSession();
-  if(session.error||session.data?.session?.user?.id!==userId) return {error:'Your session has expired. Sign in using a new magic link.'};
+  if(session.error||session.data?.session?.user?.id!==userId) return {error:'Your session has expired. Sign in using a new verification code.'};
   const status=await sb.rpc('guest_training_password_status');
   if(status.error) return {error:'Could not check your account. Ask your TDO to check migration 023.'};
   if(status.data==='ready')return {ok:true}; // Another tab already completed setup. Never overwrite it.
@@ -12,7 +12,7 @@ export async function setTrainingPassword(sb, userId, password, confirmation) {
   const {error}=await sb.auth.updateUser({password});
   if(error){
    if(error.code==='weak_password')return {error:'Choose a stronger password.'};
-   if(error.code==='reauthentication_needed'||error.code==='session_not_found')return {error:'Sign out and request a new magic link to continue.'};
+   if(error.code==='reauthentication_needed'||error.code==='session_not_found')return {error:'Sign out and request a new verification code to continue.'};
    return {error:'Could not create your password. Please try again or contact your TDO.'};
   }
   return {ok:true};
