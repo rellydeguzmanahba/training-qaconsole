@@ -39,24 +39,42 @@ export function renderLogin(root, { onSubmit, onRegister }) {
   const email = el('input', { id: 'email', class: 'input', type: 'email', autocomplete: 'username', required: true, maxlength: 254, placeholder: 'you@company.com' });
   const pass = el('input', { id: 'password', class: 'input', type: 'password', autocomplete: 'current-password', required: true, maxlength: 128, placeholder: 'Enter your password' });
   const btn = el('button', { class: 'btn btn--primary login-submit', type: 'submit' }, 'Sign in');
-  let registering=false;
-  const first=el('input',{id:'first-name',class:'input',autocomplete:'given-name',maxlength:80,placeholder:'First name'});
+  let registering=Boolean(onRegister);
+  const first=el('input',{id:'first-name',class:'input',autocomplete:'given-name',maxlength:80,placeholder:'First name',required:registering});
   const last=el('input',{id:'last-name',class:'input',autocomplete:'family-name',maxlength:80,placeholder:'Last name (optional)'});
-  const nameFields=el('div',{class:'stack',hidden:true},el('div',{class:'field'},el('label',{for:'first-name'},'First name (required)'),first),el('div',{class:'field'},el('label',{for:'last-name'},'Last name (optional)'),last));
+  const nameFields=el('div',{class:'stack',hidden:!registering},el('div',{class:'field'},el('label',{for:'first-name'},'First name (required)'),first),el('div',{class:'field'},el('label',{for:'last-name'},'Last name (optional)'),last));
+  const passwordField=el('div',{class:'field',hidden:registering},el('label',{for:'password'},'Password'),pass);
+  pass.required=!registering;pass.disabled=registering;
   const info=el('p',{class:'muted small',role:'status',hidden:true});
-  const switchMode=onRegister?el('button',{type:'button',class:'btn login-submit',onclick:()=>{registering=!registering;nameFields.hidden=!registering;first.required=registering;btn.textContent=registering?'Register for training':'Sign in';pass.autocomplete=registering?'new-password':'current-password';switchMode.textContent=registering?'Back to sign in':'New participant? Register';err.hidden=true;info.hidden=true;}},'New participant? Register'):null;
-  const form = el('form', { novalidate: true, class: 'login-form' },
-    err,nameFields,
-    el('div', { class: 'field' }, el('label', { for: 'email' }, 'Email address'), email),
-    el('div', { class: 'field' }, el('label', { for: 'password' }, 'Password'), pass),
-    btn,switchMode,info);
-  form.addEventListener('submit', (e) => {
-    e.preventDefault(); err.hidden = true;
-    if (!email.value.trim() || !pass.value) { err.textContent = 'Enter your email and password.'; err.hidden = false; return; }
-    guarded(btn, async () => {
-      if(registering){if(!first.value.trim()||first.value.trim().length>80){err.textContent='Enter your first name.';err.hidden=false;first.focus();return;}if(pass.value.length<12){err.textContent='Choose a password of at least 12 characters.';err.hidden=false;return;}const result=await onRegister(email.value.trim(),pass.value,first.value.trim(),last.value.trim());pass.value='';if(result.error){err.textContent=result.error;err.hidden=false;}else{info.textContent=result.message;info.hidden=false;switchMode.click();info.hidden=false;}return;}
-      const msg = await onSubmit(email.value.trim(), pass.value);
-      if (msg) { err.textContent = msg; err.hidden = false; pass.value = ''; pass.focus(); }
+  const heading=el('h1',{class:'login-heading'},registering?'Training registration':'Welcome back');
+  const description=el('p',{class:'login-description'},registering?'Enter your name and email. We will email you a secure sign-in link.':'Sign in to your Training & QA workspace.');
+  btn.textContent=registering?'Send magic link':'Sign in';
+  const switchMode=onRegister?el('button',{type:'button',class:'btn login-submit',onclick:()=>{
+    registering=!registering;nameFields.hidden=!registering;first.required=registering;
+    passwordField.hidden=registering;pass.required=!registering;pass.disabled=registering;pass.value='';
+    btn.textContent=registering?'Send magic link':'Sign in';switchMode.textContent=registering?'Sign in with password instead':'Use training magic link';
+    heading.textContent=registering?'Training registration':'Welcome back';description.textContent=registering?'Enter your name and email. We will email you a secure sign-in link.':'Sign in to your Training & QA workspace.';
+    err.hidden=true;info.hidden=true;
+  }},'Sign in with password instead'):null;
+  const form=el('form',{novalidate:true,class:'login-form'},err,nameFields,
+    el('div',{class:'field'},el('label',{for:'email'},'Email address'),email),passwordField,btn,switchMode,info);
+  form.addEventListener('submit',(e)=>{
+    e.preventDefault();err.hidden=true;info.hidden=true;
+    if(!email.value.trim()||!email.checkValidity()){err.textContent='Enter a valid email address.';err.hidden=false;return;}
+    if(!registering&&!pass.value){err.textContent='Enter your password.';err.hidden=false;return;}
+    guarded(btn,async()=>{
+      if(registering){
+        if(!first.value.trim()||first.value.trim().length>80){err.textContent='Enter your first name.';err.hidden=false;first.focus();return;}
+        if(switchMode)switchMode.disabled=true;
+        try{
+          const result=await onRegister(email.value.trim(),first.value.trim(),last.value.trim());
+          if(result.error){err.textContent=result.error;err.hidden=false;}
+          else{info.textContent=result.message;info.hidden=false;}
+        }finally{if(switchMode)switchMode.disabled=false;}
+        return;
+      }
+      const msg=await onSubmit(email.value.trim(),pass.value);
+      if(msg){err.textContent=msg;err.hidden=false;pass.value='';pass.focus();}
     });
   });
   const scene = logoScene();
@@ -68,8 +86,7 @@ export function renderLogin(root, { onSubmit, onRegister }) {
     el('div', { class: 'login-panel' },
       el('div', { class: 'login-panel-inner' },
         el('div', { class: 'login-eyebrow' }, 'AHBA DEVELOPMENT'),
-        el('h1', { class: 'login-heading' }, 'Welcome back'),
-        el('p', { class: 'login-description' }, 'Sign in to your Training & QA workspace.'),
+        heading,description,
         form,
         el('p', { class: 'login-help' }, onRegister?'Training participants may register with their name and verified email.':'Authorized personnel only. Contact your administrator if you need access.')
       )
@@ -81,7 +98,7 @@ export function renderLogin(root, { onSubmit, onRegister }) {
     visual.prepend(scene);
     intro.remove();
     root.querySelector('.login-shell')?.classList.add('login-ready');
-    email.focus();
+    (registering?first:email).focus();
   };
   if (reduced) finish();
   else window.setTimeout(finish, 2900);

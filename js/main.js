@@ -1,7 +1,8 @@
 import { APP } from './config.js';
 import { sb } from './supabase.js';
 import { getSession, signIn, signOut, fetchProfile } from './auth.js';
-import { renderLogin, renderNotice } from './ui/auth-screens.js?v=20261229participant1';
+import { renderLogin, renderNotice } from './ui/auth-screens.js?v=20261229magic1';
+import { requestTrainingMagicLink } from './auth-magic.js?v=20261229magic1';
 import { initSidebar } from './ui/sidebar.js?v=20261229participant1';
 import { icon } from './ui/icons.js';
 import { startRouter, stopRouter, navigate } from './router.js?v=20261229participant1';
@@ -58,11 +59,7 @@ function showSignedOut() {
   void clearAllData();
   stopSession(); show('auth');
   if(pendingTrainingToken){const url=new URL(location.href);url.searchParams.set('attendance',pendingTrainingToken);history.replaceState(null,'',url.href);}
-  renderLogin($('auth-root'), { onSubmit: signIn, onRegister: pendingTrainingToken ? async(email,password,first,last)=>{
-    const url=new URL(location.origin+location.pathname);url.searchParams.set('attendance',pendingTrainingToken);
-    const {error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:url.href,data:{full_name:[first,last].filter(Boolean).join(' '),training_first_name:first,training_last_name:last}}});
-    return error ? {error:'Registration could not be completed. Contact your administrator if registration is disabled.'} : {message:'Check your email to verify your account. Open the verification link to go directly to training attendance. No employee link is required.'};
-  }:null });
+  renderLogin($('auth-root'), { onSubmit: signIn, onRegister: pendingTrainingToken ? (email,first,last)=>requestTrainingMagicLink(sb,pendingTrainingToken,email,first,last,location.href):null });
 }
 
 function startSession(profile) {

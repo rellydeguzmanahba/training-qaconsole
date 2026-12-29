@@ -45,6 +45,6 @@ function showBootFailure(error) {
   boot.append(box);
 }
 
-import('./main.js?v=20261229participant1').catch(showBootFailure);
+import('./main.js?v=20261229magic1').catch(showBootFailure);
 
 
