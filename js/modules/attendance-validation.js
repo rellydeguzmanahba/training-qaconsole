@@ -29,24 +29,27 @@ export async function render(root,ctx){
  const summary=el('div',{class:'attendance-validation-stats'});
  const details=el('div',{class:'stack'});
  const roster=el('div',{class:'stack'});
- let rows=[],session=null,version=0,loadedSession=null;
+ let rows=[],session=null,version=0,loadedSession=null,removalAvailable=false;
  const refresh=el('button',{class:'btn btn--primary',type:'button',onclick:()=>load()},'Refresh');
  root.append(el('section',{class:'card attendance-validation-controls'},el('label',{},'Training session',selection),
    el('label',{},'Participant',search),el('label',{},'Status',filter),refresh),details,summary,roster);
  async function load(){
   const ticket=++version;
-  session=sessions.find(s=>s.id===selection.value);rows=[];loadedSession=null;
+  session=sessions.find(s=>s.id===selection.value);rows=[];loadedSession=null;removalAvailable=false;
   refresh.disabled=true;summary.replaceChildren();roster.replaceChildren(el('p',{class:'muted'},'Loading attendance…'));
   details.replaceChildren(el('section',{class:'card'},el('h3',{},session.title),el('p',{class:'small muted'},fmt(session.starts_at)+' – '+fmt(session.ends_at)+' · PHT'),el('p',{class:'small muted'},session.venue||'Venue not specified'),el('p',{class:'small muted'},session.archived_at?'Archived — review is read-only.':Date.now()<Date.parse(session.ends_at)?'Final validation opens after '+fmt(session.ends_at)+'.':'Training ended. Review submitted evidence.')));
   try{
    let result=await ctx.sb.rpc('attendance_review_queue_v5',{p_session_id:session.id});
-   if(result.error?.code==='PGRST202'){result=await ctx.sb.rpc('attendance_review_queue_v4',{p_session_id:session.id});details.append(el('p',{class:'small muted'},'Remove and restore require migration 025.'));}
+   const hasRemovalApi=!result.error;
+   if(result.error?.code==='PGRST202'){result=await ctx.sb.rpc('attendance_review_queue_v4',{p_session_id:session.id});details.append(el('p',{class:'small muted'},'Remove is unavailable: the database API has not loaded migration 025. Reload the Supabase schema and refresh.'));}
    if(result.error?.code==='PGRST202')result=await ctx.sb.rpc('attendance_review_queue_v3',{p_session_id:session.id});
    if(result.error?.code==='PGRST202'){result=await ctx.sb.rpc('attendance_review_queue_v2',{p_session_id:session.id});details.append(el('p',{class:'alert alert--error'},'Unlinked QR participants require migration 022.'));}
    const {data,error}=result;
    if(ticket!==version)return;
    if(error)throw error;
-   rows=data||[];loadedSession=session.id;draw();
+   rows=data||[];removalAvailable=hasRemovalApi;loadedSession=session.id;
+   details.append(el('p',{class:'small muted'},session.archived_at?'Removal unavailable: restore the archived session in Attendance first.':removalAvailable?'Remove attendance is available. Removed entries are retained and can be restored.':'Removal unavailable: migration 025 API not detected.'));
+   draw();
   }catch(e){if(ticket===version)roster.replaceChildren(el('p',{class:'muted'},friendlyError(e)));}
   finally{if(ticket===version)refresh.disabled=false;}
  }
@@ -70,9 +73,10 @@ export async function render(root,ctx){
    host.hidden=true;
    const actions=el('div',{class:'attendance-row-actions'},open);
    const removalPanel=el('div',{class:'stack attendance-removal-panel',hidden:true});
-   if(Object.hasOwn(row,'removed_at')&&!s.archived_at){
+   const canRemove=removalAvailable&&!s.archived_at&&['employee','participant'].includes(row.participant_kind);
+   if(canRemove){
     const removing=!row.removed_at;
-    const toggle=el('button',{class:'btn btn--sm '+(removing?'btn--danger':''),type:'button',onclick:()=>{removalPanel.hidden=!removalPanel.hidden;}},removing?'Remove':'Restore');
+    const toggle=el('button',{class:'btn btn--sm '+(removing?'btn--danger':''),type:'button',onclick:()=>{removalPanel.hidden=!removalPanel.hidden;}},removing?'Remove attendance':'Restore attendance');
     actions.append(toggle);
     const reason=el('input',{class:'input',maxlength:240,placeholder:removing?'Reason for removal':'Reason for restoring','aria-label':removing?'Reason for removal':'Reason for restoring'});
     const apply=el('button',{class:'btn '+(removing?'btn--danger':'btn--primary'),type:'button',onclick:async()=>{
@@ -82,6 +86,9 @@ export async function render(root,ctx){
      catch(e){ctx.toast(friendlyError(e),'error');apply.disabled=false;toggle.disabled=false;}
     }},removing?'Confirm removal':'Confirm restore');
     removalPanel.append(el('p',{class:'small muted'},removing?'Exclude this entry from attendance. Its photos and prior review history are kept.':'Restore this entry and its previous attendance status.'),reason,el('div',{class:'attendance-row-actions'},apply,el('button',{class:'btn',type:'button',onclick:()=>{removalPanel.hidden=true;}},'Cancel')));
+   }else{
+    actions.append(el('button',{class:'btn btn--sm btn--danger',type:'button',disabled:true,title:s.archived_at?'Restore archived session first':'Migration 025 API not available'},'Remove attendance'));
+    actions.append(el('p',{class:'small muted'},s.archived_at?'Archived session — restore it in Attendance to make changes.':'Remove unavailable — check migration 025 and refresh.'));
    }
    roster.append(el('article',{class:'card attendance-review-card'},el('div',{class:'attendance-session-header'},el('h3',{},row.employee_name),badge(status)),row.participant_kind==='participant'?el('p',{class:'small muted'},'QR participant · '+(row.participant_email||'')):null,row.temporary_bypass?el('p',{class:'badge badge--amber'},'Recorded outside normal timing · TDO bypass'):null,el('div',{class:'attendance-review-times'},el('p',{},el('strong',{},'Time in'),el('span',{class:'small muted'},fmt(row.time_in))),el('p',{},el('strong',{},'Time out'),el('span',{class:'small muted'},fmt(row.time_out)))),duration!==null?el('p',{class:'small muted'},'Attendance duration: '+Math.floor(duration/60)+'h '+duration%60+'m'):null,row.reviewed_at?el('p',{class:'small muted'},'Reviewed '+fmt(row.reviewed_at)):null,row.review_note?el('p',{},'Review note: '+row.review_note):null,row.removed_at?el('p',{class:'small muted'},'Removed '+fmt(row.removed_at)+' · '+(row.removal_reason||'')):null,actions,removalPanel,host));
   }
