@@ -1,0 +1,78 @@
+/* Responsive phone layout. Loaded after base styles; learner selectors also outrank the
+   dynamically loaded workspace styles. Do not hide overflowing controls or disable zoom. */
+@media (max-width: 900px) {
+  html, body { width: 100%; max-width: 100%; }
+  body #app, body #app > .main { width: 100%; min-width: 0; max-width: 100%; }
+  body #app > .main { flex: 1 1 100%; }
+  body #app .view {
+    --phone-gutter: max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    width: 100%; min-width: 0; max-width: 100%;
+    margin-inline: auto; padding: 16px var(--phone-gutter) calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+  body #app .topbar { padding-inline: max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); min-width: 0; }
+  body #app .sidebar { max-width: calc(100vw - 24px); height: 100dvh; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  body #app .view > .stack, body #app .view .stack, body #app .view .card { min-width: 0; max-width: 100%; }
+  body #app .view > .stack { width: 100%; margin-inline: auto; align-items: stretch; }
+  body #app .view .input, body #app .view textarea, body #app .view select { min-width: 0; max-width: 100%; font-size: 16px; }
+  body #app .view img, body #app .view video, body #app .view canvas { max-width: 100%; }
+  body #app .view .badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  body #app .view .btn { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  body #app .view .table-wrap { max-width: 100%; overflow-x: auto; }
+  body.role-technician #app .view { max-width: 640px; }
+  body.role-technician #app .topbar {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 8px; min-height: calc(60px + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  body.role-technician #app .topbar__title { text-align: center; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+  body.role-technician #app .topbar__right { justify-content: flex-end; min-width: 0; }
+  body.role-technician #app .topbar__right #user-name,
+  body.role-technician #app .topbar__right #user-role { display: none; } /* Role remains visible in the drawer. */
+  body.role-technician #app .topbar .icon-btn { width: 44px; min-width: 44px; height: 44px; }
+  body.role-technician #app .view .card { padding: 14px; }
+  body.role-technician #app .view .page-head { margin: 0; width: 100%; }
+  body.role-technician #app .view .page-head > div { min-width: 0; width: 100%; }
+  body.role-technician #app .view .page-head h2 { font-size: 1.2rem; }
+  body #app .attendance-mobile, body #app .training-registration-mobile { width: 100%; margin-inline: auto; }
+  body.role-technician #app .view .training-registration-mobile .attendance-mobile { padding: 0; border: 0; box-shadow: none; background: transparent; }
+  body #app .attendance-mobile-session, body #app .registration-selected, body #app .attendance-photo-panel,
+  body #app .attendance-review-card { grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
+  body #app .attendance-mobile-session > *, body #app .registration-selected > *, body #app .attendance-photo-panel > * { min-width: 0; max-width: 100%; }
+  body #app .attendance-mobile-session h4, body #app .attendance-panel-heading h3 { overflow-wrap: anywhere; min-width: 0; }
+  body #app .attendance-photo-controls, body #app .attendance-review-photos { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  body #app .attendance-qr-entry { display: grid; grid-template-columns: minmax(0,1fr); }
+  body #app .attendance-qr-entry .btn, body #app .attendance-submit { width: 100%; min-height: 48px; }
+  body #app .attendance-photo-controls .btn { width: 100%; min-height: 48px; }
+  body.role-technician #app .exam-workspace { width: 100%; max-width: 100%; min-width: 0; margin-inline: auto; }
+  body.role-technician #app .exam-hub__tabs { grid-template-columns: minmax(0,1fr); width: 100%; }
+  body.role-technician #app .exam-hub__tab { width: 100%; min-height: 48px; }
+  body.role-technician #app .exam-workspace .btn { width: 100%; min-height: 48px; }
+  body.role-technician #app .exam-workspace .card { overflow-wrap: anywhere; }
+  body.role-technician #app .exam-hub__intro { padding: 16px; }
+  body.role-technician #app .exam-choice { display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 44px; padding: 10px; border: 1px solid #dce8df; border-radius: 10px; }
+  body.role-technician #app .exam-choice input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: #196a44; }
+  body.role-technician #app .exam-choice span { min-width: 0; overflow-wrap: anywhere; }
+  body.role-technician #app .exam-choice:has(input:checked) { border-color: #196a44; background: #edf7ef; }
+  .auth-root { width: 100%; min-width: 0; min-height: 100svh; padding: 16px max(16px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)); }
+  .auth-root .auth-card { width: min(100%,400px); max-width: 100%; min-width: 0; margin-inline: auto; padding: 22px 18px; }
+  .auth-root .login-shell { grid-template-columns: minmax(0,1fr); width: 100%; min-width: 0; }
+  .auth-root .login-shell .login-visual { min-width: 0; max-width: 100%; }
+  .auth-root .login-shell .login-panel { min-width: 0; width: 100%; padding-inline: max(18px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)); justify-content: center; }
+  .auth-root .login-panel-inner { width: 100%; max-width: 420px; min-width: 0; margin-inline: auto; }
+  .auth-root .login-form .input { min-width: 0; max-width: 100%; font-size: 16px; }
+  .auth-root .login-form .btn { white-space: normal; max-width: 100%; min-height: 48px; }
+  .auth-root .login-logo-fallback-image { display: block; margin-inline: auto; max-width: 100%; }
+}
+@media (max-width: 360px) {
+  body #app .view { --phone-gutter: max(9px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)); }
+  body.role-technician #app .view .card { padding: 11px; }
+  body.role-technician #app .training-registration-mobile .attendance-mobile { padding: 0; }
+  body #app .attendance-photo-controls { grid-template-columns: minmax(0,1fr); }
+  body #app .attendance-mobile-session, body #app .registration-selected, body #app .attendance-photo-panel { padding: 9px; }
+}
+
+/* Answer rows stay readable on desktop too; phone-specific touch sizes above. */
+body.role-technician #app .exam-choice { display:flex; align-items:flex-start; gap:10px; width:100%; padding:10px; border:1px solid #dce8df; border-radius:10px; }
+body.role-technician #app .exam-choice input { flex:none; margin:2px 0 0; accent-color:#196a44; }
+body.role-technician #app .exam-choice span { min-width:0; overflow-wrap:anywhere; }
+body.role-technician #app .exam-choice:has(input:checked) { border-color:#196a44; background:#edf7ef; }

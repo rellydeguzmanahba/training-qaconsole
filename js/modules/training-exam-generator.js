@@ -314,7 +314,7 @@ export function renderExamGenerator(root, ctx) {
      };
      data.questions.forEach(q=>{
       const card=el('div',{class:'card stack'},el('strong',{},q.position+'. '+q.question));
-      q.choices.forEach((choice,i)=>{const radio=el('input',{type:'radio',name:'exam-'+data.attempt_id+'-'+q.position,value:i});radio.onchange=()=>{answers[q.position]=i;};card.append(field(String.fromCharCode(65+i)+'. '+choice,radio));});
+      q.choices.forEach((choice,i)=>{const radio=el('input',{type:'radio',name:'exam-'+data.attempt_id+'-'+q.position,value:i});radio.onchange=()=>{answers[q.position]=i;};card.append(el('label',{class:'exam-choice'},radio,el('span',{},String.fromCharCode(65+i)+'. '+choice)));});
       area.append(card);
      });
      const interval=setInterval(()=>{const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));timer.textContent='Remaining: '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');if(left===0){clearInterval(interval);submit();}},1000);

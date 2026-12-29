@@ -2,7 +2,7 @@
 // Caches ONLY static app files (no personal data): the shell, scripts, styles, icons and the pinned Supabase library.
 // Supabase API / storage responses are never cached here. Offline personal data lives in IndexedDB (js/pwa/offline-store.js),
 // is limited to the signed-in technician, and is wiped on sign-out or account change.
-const VERSION = 'v26-learner-access';                       // bump to force clients to refresh the shell
+const VERSION = 'v27-phone-layout';                       // bump to force clients to refresh the shell
 const SHELL = `ahba-shell-${VERSION}`, RUNTIME = `ahba-runtime-${VERSION}`, CDN = `ahba-cdn-${VERSION}`;
 const CDN_ALLOW = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.1/dist/umd/supabase.js'];   // pinned = immutable
 const PRECACHE = [
@@ -13,6 +13,7 @@ const PRECACHE = [
   "assets/icons/icon-512.png",
   "assets/icons/apple-touch-icon.png",
   "css/base.css",
+  "css/phone-layout.css",
   "css/login.css",
   "assets/images/ahba-training-qa-logo.webp",
   "css/components.css",

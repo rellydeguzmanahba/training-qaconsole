@@ -77,7 +77,7 @@ export function renderLogin(root, { onSubmit, onRegister }) {
       if(msg){err.textContent=msg;err.hidden=false;pass.value='';pass.focus();}
     });
   });
-  const compact=Boolean(onRegister)&&window.matchMedia('(max-width: 800px)').matches;
+  const compact=window.matchMedia('(max-width: 800px)').matches;
   const scene = logoScene(compact);
   const visual = el('div', { class: 'login-visual' }, el('p', { class: 'login-visual-note' }, 'Training • Quality Assurance • Continuous Improvement'));
   const intro = el('div', { class: 'login-intro', role: 'presentation' }, scene);

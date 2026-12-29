@@ -45,6 +45,6 @@ function showBootFailure(error) {
   boot.append(box);
 }
 
-import('./main.js?v=20261229access1').catch(showBootFailure);
+import('./main.js?v=20261229phone2').catch(showBootFailure);
 
 
