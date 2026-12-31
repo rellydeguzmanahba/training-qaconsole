@@ -335,8 +335,27 @@ export function renderExamGenerator(root, ctx) {
  }
  async function results(){
   panel.replaceChildren();
-  const r=await rows('exam_attempts',t=>t.select('exam_id,user_id,attempt_number,score,total,passed,submitted_at').order('started_at',{ascending:false}).limit(100));
-  panel.append(el('h3',{},'Recent examination attempts'),...r.map(a=>el('div',{class:'card'},(a.user_id||'')+' · '+(a.score??'Pending')+'/'+(a.total??'—')+' · '+(a.passed===null?'In progress':a.passed?'Passed':'Failed')+' · '+(a.submitted_at||''))));
+  const [attempts,profiles,examRows]=await Promise.all([
+   rows('exam_attempts',t=>t.select('exam_id,user_id,attempt_number,score,total,passed,submitted_at,started_at').order('started_at',{ascending:false}).limit(500)),
+   rows('profiles',t=>t.select('user_id,full_name').limit(5000)),
+   rows('exams',t=>t.select('id,title').limit(1000))
+  ]);
+  const names=new Map(profiles.map(p=>[p.user_id,String(p.full_name||'').trim()]));
+  const titles=new Map(examRows.map(e=>[e.id,e.title]));
+  panel.append(el('h3',{},'Recent examination attempts'),
+   ...attempts.map(a=>{
+    const name=names.get(a.user_id)||'Name unavailable';
+    const result=a.passed===null?'In progress':a.passed?'Passed':'Failed';
+    const when=a.submitted_at||a.started_at;
+    return el('article',{class:'card stack'},
+     el('div',{class:'row',style:'justify-content:space-between;align-items:center;flex-wrap:wrap'},
+      el('strong',{},name),
+      el('span',{class:'badge '+(a.passed===true?'badge--green':a.passed===false?'badge--red':'badge--amber')},result)),
+     el('p',{class:'small muted'},titles.get(a.exam_id)||'Examination'),
+     el('p',{},'Score: '+(a.score??'Pending')+'/'+(a.total??'—')+' · Attempt '+(a.attempt_number??'—')),
+     el('p',{class:'small muted'},when?new Date(when).toLocaleString('en-PH',{timeZone:'Asia/Manila'}):'Date unavailable'));
+   }));
+  if(!attempts.length)panel.append(el('p',{class:'muted'},'No examination attempts yet.'));
  }
  const tabButtons=new Map();
  const heading=el('div',{class:'exam-hub__intro'},el('div',{},el('span',{class:'exam-hub__eyebrow'},'AHBA • TRAINING & QUALITY'),el('h3',{},trainer?'Examination Workspace':'My Examinations'),el('p',{class:'muted small'},trainer?'Upload and organize assessments, assign employees, and monitor examination results.':'View and take your assigned examinations.')));
