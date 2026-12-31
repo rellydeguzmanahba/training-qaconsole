@@ -1,4 +1,4 @@
-import { routesForRole, isLearner } from '../routes.js?v=20261229access1';
+import { routesForRole, isLearner } from '../routes.js?v=20261231tdoverify1';
 import { el } from '../utils/dom.js';
 import { icon } from './icons.js';
 import { ensureCss } from '../utils/styles.js';
