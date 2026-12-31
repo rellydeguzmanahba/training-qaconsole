@@ -316,7 +316,14 @@ export function renderExamGenerator(root, ctx) {
     try{
      const {data,error}=await sb.rpc('exam_start',{p_exam_id:e.id});if(error)throw error;
      const answers={},area=el('div',{class:'stack'}),deadline=new Date(data.deadline).getTime();
-     const timer=el('p',{class:'muted small'});let done=false;
+     const startedAt=data.started_at?new Date(data.started_at):new Date();
+     const startLabel=startedAt.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+     const timer=el('p',{class:'exam-floating-clock__remaining'});
+     const floatingClock=el('aside',{class:'exam-floating-clock','aria-label':'Examination time information'},
+      el('span',{class:'exam-floating-clock__label'},'EXAM TIME'),
+      el('span',{class:'exam-floating-clock__started'},'Started '+startLabel),timer);
+     let done=false;
+     floatingClock.style.cssText='position:fixed;right:14px;bottom:14px;z-index:9999;display:flex;flex-direction:column;gap:3px;width:max-content;max-width:calc(100vw - 28px);padding:9px 12px;border:1px solid var(--border-color,#d7dce5);border-radius:12px;background:var(--surface,#fff);color:var(--text,#182230);box-shadow:0 4px 18px rgba(0,0,0,.14);pointer-events:none;font-size:11px;line-height:1.3;';
      const submit=async()=>{if(done)return;done=true;clearInterval(interval);
       try{const {data:result,error:failure}=await sb.rpc('exam_submit',{p_attempt_id:data.attempt_id,p_answers:answers});if(failure)throw failure;panel.replaceChildren(el('div',{class:'card'},'Score: '+result.score+'/'+result.total+' — '+(result.passed?'PASSED':'FAILED')));}
       catch(z){done=false;err(z);}
@@ -326,8 +333,9 @@ export function renderExamGenerator(root, ctx) {
       q.choices.forEach((choice,i)=>{const radio=el('input',{type:'radio',name:'exam-'+data.attempt_id+'-'+q.position,value:i});radio.onchange=()=>{answers[q.position]=i;};card.append(el('label',{class:'exam-choice'},radio,el('span',{},String.fromCharCode(65+i)+'. '+choice)));});
       area.append(card);
      });
-     const interval=setInterval(()=>{const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));timer.textContent='Remaining: '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');if(left===0){clearInterval(interval);submit();}},1000);
-     panel.replaceChildren(timer,area,btn('Submit examination',()=>{if(confirm('Submit your examination now?'))submit();}));
+     const updateClock=()=>{const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));timer.textContent='Remaining '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');if(left===0){clearInterval(interval);submit();}};
+     const interval=setInterval(updateClock,1000);updateClock();
+     panel.replaceChildren(floatingClock,area,btn('Submit examination',()=>{if(confirm('Submit your examination now?'))submit();}));
     }catch(z){err(z);}
    })));
   }
