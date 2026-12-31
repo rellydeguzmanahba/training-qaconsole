@@ -44,7 +44,7 @@ export async function render(root, ctx) {
       else if (id === 'penalty') await renderPenalty(host, ctx);
       else if (id === 'penalty-structure') await renderPenaltyStructure(host, ctx);
       else if (id === 'monitoring') await renderMonitoring(host, ctx);
-      else if (id === 'tech-accounts') await (await import('./technician-accounts.js')).renderAccounts(host, ctx);
+      else if (id === 'tech-accounts') await (await import('./technician-accounts.js?v=20261231deleteuser1')).renderAccounts(host, ctx);
       else await renderUsers(host, ctx);
       content.replaceChildren(host);
     } catch (e) {
