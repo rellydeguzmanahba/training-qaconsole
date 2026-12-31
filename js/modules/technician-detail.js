@@ -40,10 +40,17 @@ export async function renderDetail(root, ctx, id) {
     let examAttempts = [];
     if (linkedUserIds.length) {
       const exams = await sb.from('exam_attempts')
-        .select('id,exam_id,user_id,attempt_number,started_at,submitted_at,score,total,passed,exams(title)')
+        .select('id,exam_id,user_id,attempt_number,started_at,submitted_at,score,total,passed')
         .in('user_id', linkedUserIds).order('started_at', { ascending: false });
       if (exams.error) throw exams.error;
-      examAttempts = exams.data || [];
+      const examIds = [...new Set((exams.data || []).map((x) => x.exam_id).filter(Boolean))];
+      let examTitles = new Map();
+      if (examIds.length) {
+        const titles = await sb.from('exams').select('id,title').in('id', examIds);
+        if (titles.error) throw titles.error;
+        examTitles = new Map((titles.data || []).map((x) => [x.id, x.title]));
+      }
+      examAttempts = (exams.data || []).map((x) => ({ ...x, exam_title: examTitles.get(x.exam_id) || 'Examination' }));
     }
     d = { t: t.data, types: types.data, recs: recs.data, viol: viol.data, ret: ret.data, off: off.data, hist: hist.data, people: new Map(prof.data.map((p) => [p.user_id, p.full_name])), acc: acc.data, examAttempts };
     if (ctx.can('audit:view')) {
@@ -163,7 +170,7 @@ export async function renderDetail(root, ctx, id) {
   const examinationHistory = section('Examination results', dataTable({
     rows: d.examAttempts || [], pageSize: 10, empty: 'No examination attempts are linked to this employee account.',
     columns: [
-      { key: 'exam', label: 'Examination', sort: (r) => r.exams?.title || '', render: (r) => r.exams?.title || 'Examination' },
+      { key: 'exam', label: 'Examination', sort: (r) => r.exam_title || '', render: (r) => r.exam_title || 'Examination' },
       { key: 'attempt_number', label: 'Attempt' },
       { key: 'score', label: 'Score', render: (r) => `${r.score ?? '—'} / ${r.total ?? '—'}` },
       { key: 'percentage', label: 'Percentage', sort: (r) => r.total ? (r.score / r.total) * 100 : -1, render: (r) => r.total ? Math.round((r.score / r.total) * 100) + '%' : '—' },
