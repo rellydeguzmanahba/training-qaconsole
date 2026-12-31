@@ -30,7 +30,7 @@ const LOOKUPS = {
 };
 
 const TABS = [...Object.entries(LOOKUPS).map(([k, v]) => ({ id: k, label: v.label })),
-  { id: 'penalty', label: 'Offense rules' }, { id: 'penalty-structure', label: 'Penalty Structure' }, { id: 'monitoring', label: 'Monitoring period' }, { id: 'users', label: 'Users' }, { id: 'tech-accounts', label: 'Technician accounts' }];
+  { id: 'penalty', label: 'Offense rules' }, { id: 'penalty-structure', label: 'Penalty Structure' }, { id: 'monitoring', label: 'Monitoring period' }, { id: 'users', label: 'Users' }, { id: 'tech-accounts', label: 'Technician accounts' }, { id: 'tdo-verifiers', label: 'TDO Verifiers' }];
 
 export async function render(root, ctx) {
   const content = el('div');
@@ -44,7 +44,7 @@ export async function render(root, ctx) {
       else if (id === 'penalty') await renderPenalty(host, ctx);
       else if (id === 'penalty-structure') await renderPenaltyStructure(host, ctx);
       else if (id === 'monitoring') await renderMonitoring(host, ctx);
-      else if (id === 'tech-accounts') await (await import('./technician-accounts.js?v=20261231deleteuser1')).renderAccounts(host, ctx);
+      else if (id === 'tech-accounts') await (await import('./technician-accounts.js?v=20261231deleteuser1')).renderAccounts(host, ctx);\n      else if (id === 'tdo-verifiers') await renderTdoVerifiers(host, ctx);
       else await renderUsers(host, ctx);
       content.replaceChildren(host);
     } catch (e) {
@@ -226,4 +226,33 @@ async function renderPenaltyStructure(host,ctx){
      host.append(el('div',{class:'alert alert--error'},'Excel importer could not load: '+friendlyError(importError)+'. Reload the page after the latest GitHub Pages deployment.'));
    }
  }
+}
+
+
+async function renderTdoVerifiers(host, ctx) {
+  const [{ data: users, error }, { data: assigned, error: assignedError }] = await Promise.all([
+    ctx.sb.from('profiles').select('user_id,full_name,role,active').eq('role', 'trainer').order('full_name'),
+    ctx.sb.from('tdo_verifiers').select('user_id,active,assigned_at')
+  ]);
+  if (error) throw error;
+  if (assignedError) throw assignedError;
+  const map = new Map((assigned || []).map(v => [v.user_id, v]));
+  const rows = (users || []).map(u => ({ ...u, tdo_active: !!map.get(u.user_id)?.active, assigned_at: map.get(u.user_id)?.assigned_at }));
+  const toggle = async u => {
+    const next = !u.tdo_active;
+    const { error: rpcError } = await ctx.sb.rpc('admin_set_tdo_verifier', { p_user_id: u.user_id, p_active: next });
+    if (rpcError) { ctx.toast(friendlyError(rpcError), 'error'); return; }
+    ctx.toast(next ? 'TDO verification access assigned.' : 'TDO verification access removed.', 'success');
+    const h = el('div'); await renderTdoVerifiers(h, ctx); host.replaceChildren(...h.childNodes);
+  };
+  host.replaceChildren(
+    el('div', { class: 'alert alert--info' }, 'Designate one or more active Trainer accounts as TDO verifiers. Only designated accounts can see and review new employee account requests. New accounts remain inactive until a TDO verifies the email and matches the person to an employee record.'),
+    el('div', { class: 'card card--flush' }, dataTable({ rows, pageSize: 25, label: 'TDO verifier assignments',
+      columns: [
+        { key: 'full_name', label: 'Trainer / TDO' },
+        { key: 'active', label: 'Trainer account', render: u => badge(u.active ? 'Active' : 'Inactive', u.active ? 'green' : 'amber') },
+        { key: 'tdo_active', label: 'TDO access', render: u => badge(u.tdo_active ? 'Designated TDO' : 'Not assigned', u.tdo_active ? 'green' : '') },
+        { key: 'actions', label: '', nosort: true, render: u => el('button', { class: u.tdo_active ? 'btn btn--sm btn--danger' : 'btn btn--sm btn--primary', type: 'button', disabled: !u.active, onclick: () => toggle(u) }, u.tdo_active ? 'Remove TDO access' : 'Assign as TDO') }
+      ] }))
+  );
 }
