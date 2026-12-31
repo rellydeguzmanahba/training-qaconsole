@@ -337,25 +337,98 @@ export function renderExamGenerator(root, ctx) {
  async function results(){
   panel.replaceChildren();
   const [attempts,profiles,examRows]=await Promise.all([
-   rows('exam_attempts',t=>t.select('exam_id,user_id,attempt_number,score,total,passed,submitted_at,started_at').order('started_at',{ascending:false}).limit(500)),
+   rows('exam_attempts',t=>t.select('exam_id,user_id,attempt_number,score,total,passed,submitted_at,started_at').order('started_at',{ascending:false}).limit(5000)),
    rows('profiles',t=>t.select('user_id,full_name').limit(5000)),
-   rows('exams',t=>t.select('id,title').limit(1000))
+   rows('exams',t=>t.select('id,title,max_attempts').order('created_at',{ascending:false}).limit(1000))
   ]);
   const names=new Map(profiles.map(p=>[p.user_id,String(p.full_name||'').trim()]));
   const titles=new Map(examRows.map(e=>[e.id,e.title]));
-  panel.append(el('h3',{},'Recent examination attempts'),
-   ...attempts.map(a=>{
-    const name=names.get(a.user_id)||'Name unavailable';
-    const result=a.passed===null?'In progress':a.passed?'Passed':'Failed';
-    const when=a.submitted_at||a.started_at;
-    return el('article',{class:'card stack'},
-     el('div',{class:'row',style:'justify-content:space-between;align-items:center;flex-wrap:wrap'},
-      el('strong',{},name),
-      el('span',{class:'badge '+(a.passed===true?'badge--green':a.passed===false?'badge--red':'badge--amber')},result)),
-     el('p',{class:'small muted'},titles.get(a.exam_id)||'Examination'),
-     el('p',{},'Score: '+(a.score??'Pending')+'/'+(a.total??'—')+' · Attempt '+(a.attempt_number??'—')),
-     el('p',{class:'small muted'},when?new Date(when).toLocaleString('en-PH',{timeZone:'Asia/Manila'}):'Date unavailable'));
-   }));
+  const examFilter=el('select',{class:'input','aria-label':'Filter results by examination'},el('option',{value:''},'All examinations'),...examRows.map(e=>el('option',{value:e.id},e.title)));
+  const exportBtn=btn('Export Excel (.xlsx)',async()=>{
+   try{
+    if(!window.ExcelJS){
+     await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';s.onload=resolve;s.onerror=()=>reject(Error('Excel export library could not be loaded.'));document.head.append(s);});
+    }
+    const chosen=examFilter.value;
+    const selected=attempts.filter(a=>!chosen||a.exam_id===chosen);
+    if(!selected.length)throw Error('There are no examination attempts to export for this selection.');
+    exportBtn.disabled=true;exportBtn.textContent='Preparing workbook…';
+    const workbook=new window.ExcelJS.Workbook();
+    workbook.creator='AHBA Development';workbook.subject='Training and QA examination results';workbook.title='AHBA Examination Results';
+    workbook.created=new Date();
+    const sheet=workbook.addWorksheet('Exam Results',{views:[{state:'frozen',ySplit:7}]});
+    sheet.columns=[
+     {header:'No.',key:'no',width:8},{header:'Examinee Name',key:'name',width:30},{header:'Examination',key:'exam',width:34},
+     {header:'Attempt No.',key:'attempt',width:14},{header:'Score',key:'score',width:12},{header:'Total Items',key:'total',width:13},
+     {header:'Percentage',key:'percentage',width:15},{header:'Result',key:'result',width:16},{header:'Started At',key:'started',width:23},{header:'Submitted At',key:'submitted',width:23}
+    ];
+    sheet.mergeCells('A1:J1');sheet.mergeCells('A2:J2');sheet.mergeCells('A3:J3');
+    sheet.getCell('A1').value='AHBA DEVELOPMENT';
+    sheet.getCell('A2').value='TRAINING & QUALITY ASSURANCE';
+    sheet.getCell('A3').value=(chosen?titles.get(chosen):'ALL EXAMINATIONS')+'  |  OFFICIAL EXAMINATION RESULTS';
+    sheet.getRow(1).height=27;sheet.getRow(2).height=22;sheet.getRow(3).height=24;
+    sheet.getCell('A1').font={name:'Aptos Display',size:20,bold:true,color:{argb:'FFFFFFFF'}};
+    sheet.getCell('A2').font={name:'Aptos',size:11,bold:true,color:{argb:'FFB8E5D0'}};
+    sheet.getCell('A3').font={name:'Aptos',size:11,bold:true,color:{argb:'FFFFFFFF'}};
+    for(let r=1;r<=3;r++){sheet.getRow(r).eachCell({includeEmpty:true},cell=>{cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:r===2?'FF123F56':'FF075B4B'}};cell.alignment={vertical:'middle',horizontal:'left'};});}
+    try{
+     const response=await fetch('assets/ahba-training-qa-favicon.svg');if(!response.ok)throw Error('Logo unavailable');
+     const svg=await response.text(),blob=new Blob([svg],{type:'image/svg+xml'}),url=URL.createObjectURL(blob);
+     const img=new Image();img.src=url;await img.decode();
+     const canvas=document.createElement('canvas');canvas.width=128;canvas.height=80;
+     const context=canvas.getContext('2d');context.drawImage(img,0,0,128,80);URL.revokeObjectURL(url);
+     const imageId=workbook.addImage({base64:canvas.toDataURL('image/png').split(',')[1],extension:'png'});
+     sheet.addImage(imageId,{tl:{col:8.55,row:0.12},ext:{width:90,height:56}});
+    }catch(logoError){console.warn('AHBA logo could not be embedded in workbook:',logoError);}
+    sheet.mergeCells('A4:J4');sheet.getCell('A4').value='Generated: '+new Date().toLocaleString('en-PH',{timeZone:'Asia/Manila'})+'  •  Confidential training record';
+    sheet.getCell('A4').font={italic:true,size:9,color:{argb:'FF64748B'}};
+    const passed=selected.filter(a=>a.passed===true).length,failed=selected.filter(a=>a.passed===false).length,pending=selected.filter(a=>a.passed===null).length;
+    sheet.mergeCells('A5:C5');sheet.mergeCells('D5:F5');sheet.mergeCells('G5:J5');
+    [['A5','TOTAL ATTEMPTS: '+selected.length],['D5','PASSED: '+passed],['G5','FAILED: '+failed+'  |  IN PROGRESS: '+pending]].forEach(([cell,value])=>{const x=sheet.getCell(cell);x.value=value;x.font={bold:true,color:{argb:'FF123F56'}};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE8F3EF'}};x.alignment={vertical:'middle',horizontal:'center'};});
+    sheet.getRow(5).height=25;
+    sheet.mergeCells('A6:J6');sheet.getCell('A6').value='RESULTS REGISTER';
+    sheet.getCell('A6').font={bold:true,color:{argb:'FFFFFFFF'},size:11};
+    sheet.getCell('A6').fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF087E67'}};
+    const header=sheet.getRow(7);header.values=sheet.columns.map(col=>col.header);
+    header.height=30;header.eachCell(cell=>{cell.font={bold:true,color:{argb:'FFFFFFFF'},size:10};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF123F56'}};cell.alignment={vertical:'middle',horizontal:'center',wrapText:true};cell.border={bottom:{style:'medium',color:{argb:'FF18A77B'}}};});
+    selected.forEach((a,i)=>{
+     const percent=a.total?Math.round(Number(a.score||0)/Number(a.total)*100):null;
+     const row=sheet.addRow([i+1,names.get(a.user_id)||'Name unavailable',titles.get(a.exam_id)||'Examination',a.attempt_number??'',a.score??'',a.total??'',percent===null?'':percent/100,a.passed===null?'In Progress':a.passed?'PASSED':'FAILED',a.started_at?new Date(a.started_at):'',a.submitted_at?new Date(a.submitted_at):'']);
+     row.height=22;row.eachCell(cell=>{cell.font={size:10,color:{argb:'FF243447'}};cell.alignment={vertical:'middle',wrapText:true};cell.border={bottom:{style:'hair',color:{argb:'FFE2E8F0'}}};});
+     row.getCell(7).numFmt='0%';row.getCell(9).numFmt='dd mmm yyyy, hh:mm';row.getCell(10).numFmt='dd mmm yyyy, hh:mm';
+     const resultCell=row.getCell(8);resultCell.font={bold:true,color:{argb:a.passed===true?'FF087443':a.passed===false?'FFB42318':'FF9A6700'}};
+     if(i%2===1)row.eachCell(cell=>{cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF5F8FA'}};});
+    });
+    sheet.autoFilter={from:'A7',to:'J'+Math.max(7,7+selected.length)};
+    sheet.pageSetup={orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9};
+    sheet.headerFooter.oddFooter='AHBA DEVELOPMENT  •  CONFIDENTIAL  •  Page &P of &N';
+    const buffer=await workbook.xlsx.writeBuffer();
+    const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const url=URL.createObjectURL(blob),anchor=el('a',{href:url,download:'AHBA-Exam-Results-'+new Date().toISOString().slice(0,10)+'.xlsx'});
+    document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    info('Excel report exported with '+selected.length+' attempt records.');
+   }catch(e){err(e);}finally{exportBtn.disabled=false;exportBtn.textContent='Export Excel (.xlsx)';}
+  });
+  const listing=el('div',{class:'stack'},el('h3',{},'Recent examination attempts'));
+  const draw=()=>{
+   const selected=attempts.filter(a=>!examFilter.value||a.exam_id===examFilter.value);
+   listing.replaceChildren(el('h3',{},'Recent examination attempts'),el('p',{class:'muted small'},selected.length+' attempt record'+(selected.length===1?'':'s')+' · '+(examFilter.value?titles.get(examFilter.value):'All examinations')),
+    ...selected.map(a=>{
+     const name=names.get(a.user_id)||'Name unavailable';
+     const result=a.passed===null?'In progress':a.passed?'Passed':'Failed';
+     const when=a.submitted_at||a.started_at;
+     return el('article',{class:'card stack'},
+      el('div',{class:'row',style:'justify-content:space-between;align-items:center;flex-wrap:wrap'},
+       el('strong',{},name),
+       el('span',{class:'badge '+(a.passed===true?'badge--green':a.passed===false?'badge--red':'badge--amber')},result)),
+      el('p',{class:'small muted'},titles.get(a.exam_id)||'Examination'),
+      el('p',{},'Score: '+(a.score??'Pending')+'/'+(a.total??'—')+' · Attempt '+(a.attempt_number??'—')),
+      el('p',{class:'small muted'},when?new Date(when).toLocaleString('en-PH',{timeZone:'Asia/Manila'}):'Date unavailable'));
+    }));
+  };
+  examFilter.addEventListener('change',draw);
+  const toolbar=el('div',{class:'row',style:'flex-wrap:wrap;align-items:center'},examFilter,exportBtn);
+  panel.append(toolbar,listing);draw();
   if(!attempts.length)panel.append(el('p',{class:'muted'},'No examination attempts yet.'));
  }
  const tabButtons=new Map();
