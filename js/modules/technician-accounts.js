@@ -53,6 +53,16 @@ export async function renderAccounts(host, ctx) {
     if (error) return ctx.toast(friendlyError(error), 'error');
     ctx.toast('Account unlinked and deactivated.', 'success'); await reload();
   };
+  const remove = async (a) => {
+    if (a.user_id === ctx.profile.user_id) return ctx.toast('You cannot delete your own account.', 'error');
+    if (a.role === 'admin') return ctx.toast('Admin accounts cannot be deleted here.', 'error');
+    const ok = await ctx.confirm({ title: 'Permanently delete this login?', danger: true, confirmText: 'Delete login',
+      message: `This permanently removes the Supabase sign-in for ${a.email}. The employee record, training attendance, examination results, QA history and reports are preserved. This cannot be undone.` });
+    if (!ok) return;
+    const { error } = await sb.functions.invoke('admin-delete-training-account', { body: { user_id: a.user_id } });
+    if (error) return ctx.toast(friendlyError(error), 'error');
+    ctx.toast('Login deleted. Employee and training history preserved.', 'success'); await reload();
+  };
 
   host.replaceChildren(
     el('div', { class: 'alert alert--info' }, 'To add a technician login: Supabase Dashboard → Authentication → Users → Add user (email verified), then link it here. Accounts are never matched to employees automatically.'),
@@ -64,8 +74,10 @@ export async function renderAccounts(host, ctx) {
         { key: 'technician_name', label: 'Linked employee' },
         { key: 'last_sign_in_at', label: 'Last sign-in', render: (a) => fmtDateTime(a.last_sign_in_at) },
         { key: 'a', label: '', nosort: true, render: (a) => {
-          if (a.technician_id) return el('button', { class: 'btn btn--sm', type: 'button', onclick: () => unlink(a) }, 'Unlink');
-          if (!['viewer', 'technician'].includes(a.role) || !a.email_confirmed) return null;
-          return el('button', { class: 'btn btn--sm btn--primary', type: 'button', onclick: () => link(a) }, 'Link employee');
+          const actions = [];
+          if (a.technician_id) actions.push(el('button', { class: 'btn btn--sm', type: 'button', onclick: () => unlink(a) }, 'Unlink'));
+          else if (['viewer', 'technician'].includes(a.role) && a.email_confirmed) actions.push(el('button', { class: 'btn btn--sm btn--primary', type: 'button', onclick: () => link(a) }, 'Link employee'));
+          if (a.role !== 'admin' && a.user_id !== ctx.profile.user_id) actions.push(el('button', { class: 'btn btn--sm btn--danger', type: 'button', onclick: () => remove(a) }, 'Delete login'));
+          return actions.length ? el('div', { class: 'cell-actions' }, ...actions) : null;
         } }] })));
 }
