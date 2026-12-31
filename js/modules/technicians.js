@@ -9,7 +9,7 @@ const fullName = (t) => [t.first_name, t.middle_name, t.surname].filter(Boolean)
 
 export async function render(root, ctx) {
   if (ctx.params[0]) {                       // #/technicians/<id>
-    const { renderDetail } = await import('./technician-detail.js');
+    const { renderDetail } = await import('./technician-detail.js?v=20261231examprofile1');
     return renderDetail(root, ctx, ctx.params[0]);
   }
   await renderList(root, ctx);
@@ -21,7 +21,7 @@ async function renderList(root, ctx) {
   try {
     const [techs, types, recs, status, co, de] = await Promise.all([
       fetchAll(() => sb.from('technicians')
-        .select('id,first_name,middle_name,surname,birthdate,date_hired,mobile,email,employment_status,date_separated,separation_reason,lms_user,lms_login,company_id,designation_id,version,company:companies(name),designation:designations(name),technician_access(access_id)')
+        .select('id,employee_no,first_name,middle_name,surname,birthdate,date_hired,mobile,email,employment_status,date_separated,separation_reason,lms_user,lms_login,company_id,designation_id,version,company:companies(name),designation:designations(name),technician_access(access_id)')
         .order('surname').order('first_name').order('id')),
       sb.from('training_types').select('id').eq('active', true).eq('required', true),
       fetchAll(() => sb.from('training_records').select('id,technician_id,training_type_id').order('id')),
@@ -53,7 +53,7 @@ async function renderList(root, ctx) {
     done: done.get(t.id)?.size ?? 0, offense: statusBy.get(t.id) ?? null,
   }));
 
-  const search = el('input', { class: 'input', type: 'search', placeholder: 'Search name, email, mobile…', 'aria-label': 'Search technicians' });
+  const search = el('input', { class: 'input', type: 'search', placeholder: 'Search employee ID, name, email, mobile…', 'aria-label': 'Search technicians' });
   const sel = (label, items, val = (x) => x.id, txt = (x) => x.name) => {
     const s = el('select', { class: 'input', 'aria-label': label }, el('option', { value: '' }, `All ${label.toLowerCase()}`));
     for (const i of items) s.append(el('option', { value: String(val(i)) }, txt(i)));
@@ -66,6 +66,7 @@ async function renderList(root, ctx) {
 
   const columns = [
     { key: 'name', label: 'Technician', render: (r) => el('a', { href: `#/technicians/${r.id}`, class: 'employee-peek-trigger', 'data-employee-id': String(r.id), 'aria-label': `View ${r.name} details`, title: 'Hover for quick details; click for full profile' }, r.name) },
+    { key: 'employee_no', label: 'Employee ID', render: (r) => r.employee_no || '—' },
     { key: 'company_name', label: 'Company' },
     { key: 'designation_name', label: 'Designation' },
     { key: 'employment_status', label: 'Status', render: (r) => badge(r.employment_status, EMPLOYMENT_VARIANT[r.employment_status]) },
@@ -143,7 +144,7 @@ async function renderList(root, ctx) {
   const apply = () => {
     const q = search.value.trim().toLowerCase();
     const list = rows.filter((r) =>
-      (!q || [r.name, r.email, r.mobile].some((x) => String(x ?? '').toLowerCase().includes(q))) &&
+      (!q || [r.employee_no, r.name, r.email, r.mobile].some((x) => String(x ?? '').toLowerCase().includes(q))) &&
       (!fCompany.value || String(r.company_id) === fCompany.value) &&
       (!fDesig.value || String(r.designation_id) === fDesig.value) &&
       (!fStatus.value || r.employment_status === fStatus.value));
