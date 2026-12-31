@@ -23,7 +23,7 @@ export async function renderDetail(root, ctx, id) {
 
   let d;
   try {
-    const [t, types, recs, viol, ret, off, hist, prof, acc] = await Promise.all([
+    const [t, types, recs, viol, ret, off, hist, prof, acc, links] = await Promise.all([
       sb.from('technicians').select('*,company:companies(name),designation:designations(name),technician_access(access_id,access_systems(name))').eq('id', id).maybeSingle(),
       sb.from('training_types').select('id,name,required,sort_order').eq('active', true).order('sort_order'),
       sb.from('training_records').select('id,completed_on,trainer,remarks,training_type_id,training_types(name)').eq('technician_id', id).order('completed_on', { ascending: false }),
@@ -33,9 +33,19 @@ export async function renderDetail(root, ctx, id) {
       sb.from('v_offense_history').select('*').eq('technician_id', id).order('offense_date', { ascending: false }),
       sb.from('profiles').select('user_id,full_name'),
       sb.from('access_systems').select('id,name,active').order('name'),
+      sb.from('technician_accounts').select('user_id').eq('technician_id', id),
     ]);
-    for (const r of [t, types, recs, viol, ret, off, hist, prof, acc]) if (r.error) throw r.error;
-    d = { t: t.data, types: types.data, recs: recs.data, viol: viol.data, ret: ret.data, off: off.data, hist: hist.data, people: new Map(prof.data.map((p) => [p.user_id, p.full_name])), acc: acc.data };
+    for (const r of [t, types, recs, viol, ret, off, hist, prof, acc, links]) if (r.error) throw r.error;
+    const linkedUserIds = (links.data || []).map((x) => x.user_id).filter(Boolean);
+    let examAttempts = [];
+    if (linkedUserIds.length) {
+      const exams = await sb.from('exam_attempts')
+        .select('id,exam_id,user_id,attempt_number,started_at,submitted_at,score,total,passed,exams(title)')
+        .in('user_id', linkedUserIds).order('started_at', { ascending: false });
+      if (exams.error) throw exams.error;
+      examAttempts = exams.data || [];
+    }
+    d = { t: t.data, types: types.data, recs: recs.data, viol: viol.data, ret: ret.data, off: off.data, hist: hist.data, people: new Map(prof.data.map((p) => [p.user_id, p.full_name])), acc: acc.data, examAttempts };
     if (ctx.can('audit:view')) {
       const a = await sb.from('audit_log').select('id,at,table_name,action,old_data,new_data,actor').eq('technician_id', id).order('at', { ascending: false }).limit(100);
       if (a.error) throw a.error;
@@ -150,6 +160,19 @@ export async function renderDetail(root, ctx, id) {
       { key: 'trainer', label: 'Trainer' }, { key: 'remarks', label: 'Remarks' }],
   }));
 
+  const examinationHistory = section('Examination results', dataTable({
+    rows: d.examAttempts || [], pageSize: 10, empty: 'No examination attempts are linked to this employee account.',
+    columns: [
+      { key: 'exam', label: 'Examination', sort: (r) => r.exams?.title || '', render: (r) => r.exams?.title || 'Examination' },
+      { key: 'attempt_number', label: 'Attempt' },
+      { key: 'score', label: 'Score', render: (r) => `${r.score ?? '—'} / ${r.total ?? '—'}` },
+      { key: 'percentage', label: 'Percentage', sort: (r) => r.total ? (r.score / r.total) * 100 : -1, render: (r) => r.total ? Math.round((r.score / r.total) * 100) + '%' : '—' },
+      { key: 'passed', label: 'Result', render: (r) => r.submitted_at ? badge(r.passed ? 'Passed' : 'Failed', r.passed ? 'green' : 'red') : badge('In progress', 'amber') },
+      { key: 'started_at', label: 'Started', render: (r) => fmtDateTime(r.started_at) },
+      { key: 'submitted_at', label: 'Submitted', render: (r) => fmtDateTime(r.submitted_at) },
+    ],
+  }));
+
   const offenseHistory = section('Offense history', dataTable({
     rows: d.hist, pageSize: 10, empty: 'No counted offenses.',
     columns: [{ key: 'offense_date', label: 'Date', render: (r) => fmtDate(r.offense_date) },
@@ -183,5 +206,5 @@ export async function renderDetail(root, ctx, id) {
           el('div', { class: 'row', style: 'margin-top:6px' }, badge(t.employment_status, EMPLOYMENT_VARIANT[t.employment_status]),
             t.designation?.name ? el('span', { class: 'muted' }, t.designation.name) : null,
             t.company?.name ? el('span', { class: 'muted' }, t.company.name) : null))), lifecycle)),
-    profile, offense, el('div', { class: 'grid grid--2' }, training, trainingHistory), violations, retraining, offenseHistory, audit);
+    profile, offense, el('div', { class: 'grid grid--2' }, training, trainingHistory), examinationHistory, violations, retraining, offenseHistory, audit);
 }
