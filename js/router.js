@@ -1,4 +1,4 @@
-import { routesForRole, isLearner, DEFAULT_ROUTE } from './routes.js?v=20261229access1';
+import { routesForRole, isLearner, DEFAULT_ROUTE } from './routes.js?v=20261231tdoverify1';
 import { el } from './utils/dom.js';
 import { setActive } from './ui/sidebar.js?v=20261229access1';
 import { emptyState, errorState, loadingState } from './ui/states.js';
