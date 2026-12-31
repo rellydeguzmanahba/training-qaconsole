@@ -300,7 +300,8 @@ export function renderExamGenerator(root, ctx) {
  }
  async function take(){
   panel.replaceChildren();
-  const assigned=await rows('exam_assignments',t=>t.select('exam_id,exams(id,title,question_count,duration_minutes,active)').eq('user_id',ctx.profile.user_id).limit(100));
+  const [assigned,ownAttempts]=await Promise.all([rows('exam_assignments',t=>t.select('exam_id,exams(id,title,question_count,duration_minutes,active,max_attempts)').eq('user_id',ctx.profile.user_id).limit(100)),rows('exam_attempts',t=>t.select('exam_id,attempt_number,submitted_at').eq('user_id',ctx.profile.user_id).limit(1000))]);
+  const attemptCounts=new Map();ownAttempts.forEach(a=>attemptCounts.set(a.exam_id,(attemptCounts.get(a.exam_id)||0)+1));
   const {data:languageChoices,error:choiceError}=await sb.rpc('training_exam_language_choices');
   if(choiceError&&choiceError.code!=='PGRST202')throw choiceError;
   const groups=languageChoices||[];
@@ -310,7 +311,7 @@ export function renderExamGenerator(root, ctx) {
    if(pairs.some(g=>g.chosen_exam_id&&g.chosen_exam_id!==e.id))continue;
    const choice=pairs.find(g=>!g.chosen_exam_id);
    const paired=pairs[0];
-   panel.append(el('div',{class:'card stack'},el('strong',{},e.title),el('p',{class:'muted small'},e.question_count+' questions · '+e.duration_minutes+' minutes'),paired?el('p',{class:'muted small'},paired.session_title+' · '+(choice?'Choose one language only.':'Your selected examination language is locked.')):null,btn(choice?'Choose & start':'Start / Resume',async()=>{
+   panel.append(el('div',{class:'card stack'},el('strong',{},e.title),el('p',{class:'muted small'},e.question_count+' questions · '+e.duration_minutes+' minutes'),el('p',{class:'exam-attempt-usage','aria-live':'polite'},'Attempts used: '+(attemptCounts.get(e.id)||0)+' of '+(e.max_attempts??1)+' · Remaining: '+Math.max(0,(e.max_attempts??1)-(attemptCounts.get(e.id)||0))),paired?el('p',{class:'muted small'},paired.session_title+' · '+(choice?'Choose one language only.':'Your selected examination language is locked.')):null,btn(choice?'Choose & start':'Start / Resume',async()=>{
     if(choice&&!confirm('Start "'+e.title+'"? Once you start, you cannot switch to the other language version.'))return;
     try{
      const {data,error}=await sb.rpc('exam_start',{p_exam_id:e.id});if(error)throw error;
